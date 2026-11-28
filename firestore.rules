@@ -1,0 +1,282 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened security helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function isValidTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.explorerName, 1, 40) &&
+        data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+        data.level is int && data.level >= 1 && data.level <= 100 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        data.totalStudyMinutes is int && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000 &&
+        isValidStringList(data.unlockedBadges, 50) &&
+        (!('activeWorldId' in data) || data.activeWorldId == null || isValidString(data.activeWorldId, 1, 128)) &&
+        data.checkUpIntervalMinutes is int && data.checkUpIntervalMinutes >= 0 && data.checkUpIntervalMinutes <= 120 &&
+        data.highQuality3d is bool &&
+        data.voiceEnabled is bool &&
+        isValidTimestampBound(data.createdAt) &&
+        isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidArchetype(val) {
+      return val in [
+        'ANCIENT_HISTORY',
+        'COSMOS',
+        'BIOLOGY',
+        'GEOGRAPHY',
+        'MATHEMATICS',
+        'LITERATURE',
+        'SCIENCE_LAB',
+        'ADVENTURE_ISLAND'
+      ];
+    }
+
+    function isValidStudyWorld(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.title, 1, 140) &&
+        isValidString(data.subject, 1, 80) &&
+        isValidArchetype(data.worldArchetype) &&
+        isValidString(data.primaryHex, 4, 12) &&
+        isValidString(data.accentHex, 4, 12) &&
+        isValidString(data.summary, 1, 2000) &&
+        data.sourceType in ['UPLOADED', 'DEMO_SAMPLE'] &&
+        data.sourcePageCount is int && data.sourcePageCount >= 0 && data.sourcePageCount <= 100 &&
+        (!('illegibleNotes' in data) || data.illegibleNotes == null || isValidString(data.illegibleNotes, 0, 1000)) &&
+        isValidMapList(data.sections, 25) &&
+        isValidMapList(data.conceptNodes, 40) &&
+        isValidMapList(data.conceptEdges, 60) &&
+        isValidMapList(data.exercises, 35) &&
+        isValidMapList(data.flashcards, 40) &&
+        isValidStringList(data.exploredZones, 15) &&
+        isValidStringList(data.studiedSectionIds, 30) &&
+        data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100 &&
+        isValidTimestampBound(data.createdAt) &&
+        isValidTimestampBound(data.updatedAt);
+    }
+
+    function isValidActivityAttempt(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.worldId, 1, 128) &&
+        isValidString(data.worldTitle, 1, 140) &&
+        data.activityType in ['EXERCISE', 'CHECKUP', 'INTERROGATION', 'FLASHCARD_SESSION'] &&
+        isValidString(data.questionText, 1, 1000) &&
+        isValidString(data.studentAnswer, 0, 2000) &&
+        data.outcome in ['CORRECT', 'PARTIAL', 'NEEDS_RETRY', 'COMPLETED'] &&
+        data.gradeTen is int && data.gradeTen >= 1 && data.gradeTen <= 10 &&
+        data.comprehensionScore is int && data.comprehensionScore >= 0 && data.comprehensionScore <= 5 &&
+        data.correctnessScore is int && data.correctnessScore >= 0 && data.correctnessScore <= 5 &&
+        data.completenessScore is int && data.completenessScore >= 0 && data.completenessScore <= 5 &&
+        data.precisionScore is int && data.precisionScore >= 0 && data.precisionScore <= 5 &&
+        data.expressionScore is int && data.expressionScore >= 0 && data.expressionScore <= 5 &&
+        isValidString(data.feedback, 0, 2000) &&
+        isValidString(data.modelAnswer, 0, 2000) &&
+        (!('weakTopic' in data) || data.weakTopic == null || isValidString(data.weakTopic, 0, 200)) &&
+        data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 500 &&
+        isValidTimestampBound(data.createdAt);
+    }
+
+    function isValidReviewSchedule(data, userId) {
+      return data.userId == userId &&
+        isValidString(data.worldId, 1, 128) &&
+        isValidString(data.worldTitle, 1, 140) &&
+        isValidString(data.topicTitle, 1, 200) &&
+        data.recommendedActivity in ['FLASHCARD', 'ARENA', 'INTERROGATION', 'BIBLIOTECA'] &&
+        isValidString(data.intervalLabel, 1, 60) &&
+        data.dueDateEpochMs is int && data.dueDateEpochMs >= 0 && data.dueDateEpochMs <= 9000000000000 &&
+        data.difficultyWeight is int && data.difficultyWeight >= 1 && data.difficultyWeight <= 5 &&
+        data.completed is bool &&
+        isValidTimestampBound(data.createdAt) &&
+        isValidTimestampBound(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'explorerName', 'xp', 'level', 'streakDays',
+          'totalStudyMinutes', 'unlockedBadges', 'checkUpIntervalMinutes',
+          'highQuality3d', 'voiceEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'explorerName', 'xp', 'level', 'streakDays',
+          'totalStudyMinutes', 'unlockedBadges', 'activeWorldId',
+          'checkUpIntervalMinutes', 'highQuality3d', 'voiceEnabled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action: Update explorer progress & badges
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'xp', 'level', 'streakDays', 'totalStudyMinutes',
+            'unlockedBadges', 'activeWorldId', 'updatedAt'
+          ]) ||
+          // Action: Update parent & app preferences
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'explorerName', 'checkUpIntervalMinutes', 'highQuality3d',
+            'voiceEnabled', 'activeWorldId', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Study Worlds
+      match /worlds/{worldId} {
+        allow get: if isOwner(userId) && isValidId(worldId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(worldId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'subject', 'worldArchetype', 'primaryHex',
+            'accentHex', 'summary', 'sourceType', 'sourcePageCount',
+            'sections', 'conceptNodes', 'conceptEdges', 'exercises',
+            'flashcards', 'exploredZones', 'studiedSectionIds',
+            'masteryPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'subject', 'worldArchetype', 'primaryHex',
+            'accentHex', 'summary', 'sourceType', 'sourcePageCount',
+            'illegibleNotes', 'sections', 'conceptNodes', 'conceptEdges',
+            'exercises', 'flashcards', 'exploredZones', 'studiedSectionIds',
+            'masteryPercent', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidStudyWorld(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(worldId) &&
+          isValidStudyWorld(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt && (
+            // Action: Update learning progress (flashcard mastery, zones, sections)
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'flashcards', 'exploredZones', 'studiedSectionIds',
+              'masteryPercent', 'updatedAt'
+            ]) ||
+            // Action: Enrich world with additional uploaded pages
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'summary', 'sourcePageCount', 'illegibleNotes', 'sections',
+              'conceptNodes', 'conceptEdges', 'exercises', 'flashcards',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(worldId);
+      }
+
+      // Subcollection: Graded Activity Attempts (immutable audit log)
+      match /attempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(attemptId) &&
+          incoming().keys().hasAll([
+            'userId', 'worldId', 'worldTitle', 'activityType', 'questionText',
+            'studentAnswer', 'outcome', 'gradeTen', 'comprehensionScore',
+            'correctnessScore', 'completenessScore', 'precisionScore',
+            'expressionScore', 'feedback', 'modelAnswer', 'xpEarned', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'worldId', 'worldTitle', 'activityType', 'questionText',
+            'studentAnswer', 'outcome', 'gradeTen', 'comprehensionScore',
+            'correctnessScore', 'completenessScore', 'precisionScore',
+            'expressionScore', 'feedback', 'modelAnswer', 'weakTopic',
+            'xpEarned', 'createdAt'
+          ]) &&
+          isValidActivityAttempt(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      // Subcollection: Adaptive Review Schedule
+      match /reviews/{reviewId} {
+        allow get: if isOwner(userId) && isValidId(reviewId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(reviewId) &&
+          incoming().keys().hasAll([
+            'userId', 'worldId', 'worldTitle', 'topicTitle',
+            'recommendedActivity', 'intervalLabel', 'dueDateEpochMs',
+            'difficultyWeight', 'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'worldId', 'worldTitle', 'topicTitle',
+            'recommendedActivity', 'intervalLabel', 'dueDateEpochMs',
+            'difficultyWeight', 'completed', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidReviewSchedule(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(reviewId) &&
+          isValidReviewSchedule(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt && (
+            // Action: Mark review completed or reschedule
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completed', 'intervalLabel', 'dueDateEpochMs',
+              'difficultyWeight', 'recommendedActivity', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(reviewId);
+      }
+    }
+  }
+}

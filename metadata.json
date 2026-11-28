@@ -1,0 +1,6 @@
+{
+  "name": "Mondo Professore",
+  "description": "Avventura educativa AI 3D per Riccardo con mondi esplorabili, analisi multimodale di foto e PDF, ripasso interattivo, mappe concettuali, esercizi adattivi, flashcard e Professore vocale Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

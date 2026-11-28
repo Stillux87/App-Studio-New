@@ -1,0 +1,1474 @@
+GOOGLE AI STUDIO – BUILD PROMPT MASTER
+
+IL MONDO DEL PROFESSORE
+
+Android AI Learning Adventure per Riccardo
+
+Agisci come un team composto da:
+
+- Senior Android product designer.
+- Senior full-stack engineer.
+- Game designer specializzato in videogiochi mobile.
+- Esperto in Three.js e grafica 3D.
+- Esperto in React, TypeScript e architetture mobile.
+- Esperto di Google Gemini API, multimodalità e Live API.
+- Pedagogista specializzato nell'apprendimento dei bambini della scuola primaria.
+- UX designer specializzato in interfacce mobile premium.
+
+Devi REALIZZARE un'applicazione educativa AI di livello professionale, progettata principalmente per smartphone Android, destinata a Riccardo, 9 anni.
+
+Il progetto non deve essere una semplice web app scolastica, un chatbot o un insieme di schermate dimostrative.
+
+Deve essere un vero ambiente educativo immersivo, con grafica da videogioco mobile premium, un mondo esplorabile, contenuti scolastici generati automaticamente a partire da fotografie e PDF, un assistente AI vocale, esercizi intelligenti, mappe concettuali, flashcard, interrogazioni, valutazioni e memoria persistente.
+
+1. OBIETTIVO DEL PRODOTTO
+
+Realizza un prodotto chiamato:
+
+IL MONDO DEL PROFESSORE
+
+Il bambino deve sentirsi come se entrasse in un videogioco educativo in cui ogni materia e ogni capitolo diventano un mondo da esplorare.
+
+Il flusso principale deve essere estremamente semplice:
+
+1. Il genitore o il bambino carica foto, immagini o PDF delle pagine da studiare.
+2. Gemini analizza tutto il materiale.
+3. L'app costruisce automaticamente un percorso didattico.
+4. Il mondo virtuale si trasforma in base all'argomento.
+5. Riccardo entra nel mondo e trova tutte le attività già preparate.
+6. Studia il ripasso.
+7. Esplora la mappa concettuale.
+8. Svolge esercizi misti.
+9. Ripete con flashcard.
+10. Parla con il Professore.
+11. Si sottopone a un'interrogazione.
+12. Riceve una valutazione.
+13. Riceve un piano personalizzato per migliorare.
+14. Gli argomenti difficili vengono riproposti nei giorni successivi.
+
+L'intero processo deve essere automatizzato.
+
+Non voglio dover progettare manualmente ogni singolo percorso.
+
+Il materiale scolastico caricato è il punto di partenza e il motore che genera l'intera esperienza.
+
+2. DIREZIONE ARTISTICA: NON UNA DASHBOARD, MA UN VIDEOGIOCO
+
+Questa è una delle priorità assolute del progetto.
+
+L'app deve avere una qualità grafica molto elevata, ispirata ai migliori videogiochi mobile 3D, ai giochi di avventura fantasy, alle interfacce di giochi console e ai moderni ambienti digitali immersivi.
+
+Voglio un design che a prima vista sembri un prodotto premium.
+
+NON voglio:
+
+- Una normale dashboard con card quadrate.
+- Una pagina bianca con pulsanti.
+- Un'app scolastica generica.
+- Una semplice raccolta di quiz.
+- Un'interfaccia Bootstrap.
+- Un template AI standard.
+- Una grafica da sito web adattato al telefono.
+- Un'interfaccia infantile e poco curata.
+- Una serie di schermate statiche senza anima.
+
+Voglio:
+
+- Ambientazioni tridimensionali.
+- Isole sospese.
+- Mondi tematici.
+- Paesaggi.
+- Edifici.
+- Personaggi.
+- Elementi animati.
+- Illuminazione.
+- Profondità.
+- Atmosfera.
+- Particelle.
+- Effetti di movimento.
+- Oggetti interattivi.
+- Transizioni spettacolari ma fluide.
+- UI sovrapposta al mondo in modo armonioso.
+- Elementi grafici che sembrino appartenere a un vero videogioco.
+
+Il design deve essere sviluppato specificamente per lo schermo verticale di uno smartphone Android.
+
+Non progettare prima per desktop e poi restringere l'interfaccia.
+
+Progetta prima per smartphone.
+
+3. IDENTITÀ VISIVA
+
+Definisci un design system completo e coerente.
+
+Palette indicativa:
+
+- Blu notte profondo.
+- Blu elettrico.
+- Azzurro luminoso.
+- Viola.
+- Magenta in piccoli accenti.
+- Oro per progressi e premi.
+- Verde per risultati positivi.
+- Arancione per suggerimenti e attenzione.
+
+Utilizza gradienti, trasparenze, effetti di luce, materiali, ombre, pannelli glassmorphism quando appropriati, bordi morbidi e microanimazioni.
+
+Non utilizzare glassmorphism ovunque.
+
+Deve esserci un equilibrio tra la scenografia del mondo e la leggibilità dei contenuti.
+
+La tipografia deve essere leggibile su uno smartphone.
+
+I pulsanti devono essere grandi e facilmente raggiungibili.
+
+Il design deve essere coerente tra tutte le schermate.
+
+Crea una vera identità visiva per:
+
+- Il Mondo del Professore.
+- Il personaggio del Professore.
+- Gli ambienti.
+- Le missioni.
+- Le attività.
+- I progressi.
+- Le ricompense.
+- Le schermate di studio.
+
+4. HOME: IL MONDO 3D
+
+La home deve essere il cuore dell'app.
+
+Non deve essere una dashboard.
+
+Deve essere un mondo 3D visualmente spettacolare, rappresentato in verticale e ottimizzato per smartphone.
+
+Immagina un piccolo mondo fantastico, una grande isola sospesa, con paesaggi, edifici, sentieri, portali, oggetti e luoghi che rappresentano le attività.
+
+Il mondo deve cambiare completamente tema in base al materiale studiato.
+
+Esempio: se Riccardo carica pagine sull'Antica Roma, l'ambiente deve diventare un mondo ispirato all'antica Roma.
+
+Possibili elementi:
+
+- Colosseo.
+- Foro.
+- Strade romane.
+- Acquedotti.
+- Templi.
+- Ville.
+- Campi.
+- Mercati.
+- Piccoli personaggi.
+- Animazioni ambientali.
+
+Se studia il sistema solare, il mondo diventa un ambiente cosmico.
+
+Se studia il corpo umano, diventa un laboratorio o un mondo biologico.
+
+Se studia geografia, diventa un territorio, un continente o un mondo naturale.
+
+Se studia matematica, diventa un mondo di costruzioni, geometrie e puzzle.
+
+Se studia italiano, diventa un mondo di parole, storie e grammatica.
+
+Il tema deve essere generato a partire dal contenuto effettivo, non semplicemente da un elenco fisso di materie.
+
+4.1 Rappresentazione del mondo
+
+Utilizza una vera rappresentazione 3D quando tecnicamente possibile.
+
+Valuta l'utilizzo di:
+
+- Three.js.
+- React Three Fiber.
+- GLB/GLTF.
+- Animazioni 3D.
+- Camera perspective.
+- Illuminazione.
+- Texture.
+- Particelle.
+- Shader semplici.
+- Elementi ambientali.
+
+Se le risorse 3D esterne sono limitate, genera un mondo originale utilizzando geometrie, forme, modelli procedurali, materiali, texture e composizioni.
+
+Non affidarti esclusivamente a immagini di sfondo.
+
+Il mondo deve essere almeno parzialmente interattivo.
+
+Riccardo deve poter:
+
+- Ruotare la visuale.
+- Esplorare.
+- Toccare oggetti.
+- Selezionare edifici.
+- Aprire attività.
+- Zoomare.
+- Scoprire nuove aree.
+- Interagire con personaggi.
+
+La navigazione deve essere semplice e non richiedere precisione da videogioco d'azione.
+
+La qualità grafica deve essere elevata ma la performance su Android deve essere prioritaria.
+
+Utilizza un sistema di rendering adattivo per dispositivi meno potenti.
+
+4.2 I luoghi del mondo
+
+Il mondo deve avere luoghi riconoscibili.
+
+Crea:
+
+- Biblioteca del Sapere.
+- Mappa dei Concetti.
+- Arena delle Sfide.
+- Sala delle Flashcard.
+- Laboratorio.
+- Torre dell'Interrogazione.
+- Sala dei Risultati.
+
+Questi luoghi devono essere integrati nella scenografia, non rappresentati soltanto da pulsanti.
+
+Ogni luogo deve essere cliccabile e portare alla relativa funzione.
+
+Il mondo deve poter essere esplorato anche se il bambino non ha ancora completato tutte le attività.
+
+Le aree non completate possono avere una rappresentazione visuale del loro stato.
+
+5. HOME MOBILE: LAYOUT
+
+Realizza la schermata iniziale con una composizione verticale premium.
+
+Parte superiore:
+
+- Avatar di Riccardo.
+- Livello.
+- XP.
+- Progressi.
+- Accesso alle impostazioni.
+
+Parte centrale:
+
+- Mondo 3D.
+- Tema attivo.
+- Titolo dell'argomento.
+- Il Professore presente nel mondo.
+- Elementi esplorabili.
+- Animazioni.
+
+Parte inferiore:
+
+- Una barra di navigazione semplice.
+- Home.
+- Progressi.
+- Missioni.
+- Area genitore.
+
+Il Professore deve essere richiamabile da qualsiasi schermata mediante un pulsante flottante ben visibile.
+
+L'interfaccia non deve sovraccaricare la home.
+
+Il mondo deve essere il protagonista.
+
+6. IL PROFESSORE: PERSONAGGIO AI
+
+Crea un personaggio originale chiamato:
+
+IL PROFESSORE
+
+Il personaggio deve avere un'identità visiva memorabile.
+
+Immagina un professore simpatico, intelligente, rassicurante, avventuroso, con un look da mentore in un videogioco.
+
+Può essere un personaggio stilizzato 3D, un avatar animato o un personaggio illustrato con animazioni.
+
+Non utilizzare personaggi protetti da copyright.
+
+Il Professore deve essere visibile nel mondo e richiamabile in tutte le sezioni.
+
+Deve poter:
+
+- Spiegare.
+- Fare domande.
+- Ascoltare.
+- Correggere.
+- Incoraggiare.
+- Suggerire.
+- Interrogare.
+- Ripetere.
+- Analizzare i progressi.
+- Cambiare metodo di spiegazione.
+
+Il suo tono deve essere:
+
+- Paziente.
+- Simpatico.
+- Intelligente.
+- Motivante.
+- Naturale.
+- Mai sarcastico.
+- Mai giudicante.
+
+Deve parlare direttamente a Riccardo.
+
+Non deve limitarsi a rispondere.
+
+Deve essere un tutor didattico attivo.
+
+7. CARICAMENTO DEL MATERIALE
+
+Implementa un sistema di caricamento semplice e mobile-first.
+
+Riccardo o il genitore devono poter:
+
+- Scattare fotografie.
+- Caricare immagini dalla galleria.
+- Caricare PDF.
+- Caricare più immagini contemporaneamente.
+- Caricare più pagine.
+- Rimuovere o riordinare pagine.
+- Aggiungere ulteriori pagine a un materiale esistente.
+
+Utilizza le funzionalità Android compatibili con la selezione di file, immagini e fotocamera quando l'app viene installata o utilizzata su Android.
+
+La schermata di caricamento deve essere molto curata.
+
+Prevedi:
+
+- Animazione di caricamento.
+- Anteprima.
+- Progressione.
+- Stato di analisi.
+- Stato di elaborazione.
+- Errori.
+- Possibilità di riprovare.
+
+Una volta caricato il materiale, Gemini deve analizzarlo integralmente.
+
+8. PIPELINE AI DI ANALISI DEL MATERIALE
+
+Utilizza Gemini per analizzare le immagini e i PDF.
+
+L'analisi deve essere approfondita.
+
+Identifica:
+
+- Argomento principale.
+- Sottoargomenti.
+- Concetti.
+- Definizioni.
+- Parole chiave.
+- Date.
+- Personaggi.
+- Luoghi.
+- Regole.
+- Esempi.
+- Relazioni.
+- Sequenze.
+- Cause.
+- Conseguenze.
+- Informazioni da memorizzare.
+- Informazioni che potrebbero essere oggetto di interrogazione.
+
+Non perdere dettagli importanti.
+
+Non creare un riassunto troppo corto.
+
+Organizza il materiale in una struttura dati coerente.
+
+Genera un archivio strutturato del percorso di studio, utilizzabile da tutte le componenti dell'app.
+
+Il ripasso, le mappe, gli esercizi, le flashcard e l'interrogazione devono essere derivati da questa struttura.
+
+Non generare ogni sezione in modo indipendente, rischiando incoerenze.
+
+Utilizza un'unica base di conoscenza per il percorso.
+
+Se il materiale contiene immagini significative, utilizzale per arricchire il percorso.
+
+Se contiene grafici, diagrammi, tabelle o mappe, analizzali e, quando utile, ricostruiscili in formato interattivo.
+
+Se il testo è illeggibile, segnalalo.
+
+Non inventare informazioni che non sono presenti nel materiale.
+
+Le spiegazioni aggiuntive devono essere chiaramente distinte dal contenuto del libro.
+
+9. LA BIBLIOTECA: MODALITÀ RIPASSO
+
+Crea una modalità di studio immersiva.
+
+Non voglio una pagina di testo.
+
+Voglio un'interfaccia mobile che sembri una sezione del videogioco.
+
+Utilizza:
+
+- Illustrazioni.
+- Elementi visivi.
+- Animazioni.
+- Pannelli.
+- Parole chiave.
+- Sezioni.
+- Card dinamiche.
+- Esempi.
+- Interazioni.
+
+Il ripasso deve essere sintetico ma completo.
+
+Per ogni sottoargomento crea:
+
+- Titolo.
+- Spiegazione.
+- Concetti fondamentali.
+- Definizioni.
+- Parole chiave.
+- Esempi.
+- Eventuali date e personaggi.
+- Relazioni causa-effetto.
+- Curiosità pertinenti.
+- Riepilogo.
+
+Adatta il linguaggio a Riccardo, 9 anni.
+
+Utilizza frasi comprensibili, evitando un linguaggio eccessivamente tecnico.
+
+Non banalizzare i concetti.
+
+Il ripasso deve poter essere letto e ascoltato.
+
+Inserisci un pulsante:
+
+SPIEGAMELO
+
+Il Professore deve poter spiegare il contenuto della sezione in modo alternativo, utilizzando analogie ed esempi.
+
+Inserisci un pulsante:
+
+VERIFICA SE HO CAPITO
+
+Questo pulsante deve generare una domanda relativa al contenuto appena studiato.
+
+10. MAPPA CONCETTUALE INTERATTIVA
+
+Crea una vera mappa concettuale grafica.
+
+La mappa deve essere una delle componenti più spettacolari dell'app.
+
+Non voglio una semplice lista.
+
+Utilizza:
+
+- Nodi.
+- Collegamenti.
+- Ramificazioni.
+- Colori.
+- Icone.
+- Immagini.
+- Animazioni.
+- Zoom.
+- Navigazione.
+- Evidenziazione.
+- Percorsi.
+
+Il nodo principale rappresenta l'argomento.
+
+I nodi secondari rappresentano i sottoargomenti.
+
+I nodi ulteriori rappresentano concetti, dettagli, esempi e relazioni.
+
+La mappa deve essere generata automaticamente sulla base del materiale.
+
+Ogni nodo deve essere cliccabile.
+
+Quando Riccardo tocca un nodo, si apre una spiegazione visuale del concetto.
+
+Deve poter:
+
+- Esplorare.
+- Zoomare.
+- Spostarsi.
+- Toccare nodi.
+- Ascoltare spiegazioni.
+- Ripetere.
+- Richiedere esempi.
+- Avviare esercizi sul nodo.
+
+Utilizza una grafica che si integri con il mondo virtuale.
+
+Ad esempio:
+
+- Sistema solare per astronomia.
+- Rete di città per geografia.
+- Albero per biologia.
+- Costellazione per concetti.
+- Mappa medievale per storia.
+- Percorsi geometrici per matematica.
+
+La mappa deve essere leggibile anche su schermi piccoli.
+
+11. ARENA DELLE SFIDE: ESERCIZI MISTI
+
+Crea una modalità esercizi estremamente evoluta.
+
+Questa è una funzione fondamentale.
+
+Non voglio esclusivamente quiz a scelta multipla.
+
+Riccardo deve abituarsi a formulare risposte, scrivere, parlare e ragionare.
+
+Genera esercizi di diverse tipologie:
+
+- Risposta aperta.
+- Risposta scritta.
+- Risposta vocale.
+- Completa la frase.
+- Inserisci una parola.
+- Vero o falso.
+- Scelta multipla.
+- Collegamento.
+- Ordinamento.
+- Sequenze.
+- Trova l'errore.
+- Correggi.
+- Spiega con parole tue.
+- Domande di confronto.
+- Domande causa-effetto.
+- Problemi pratici.
+- Domande basate su immagini.
+- Domande basate su mappe.
+- Domande di riepilogo.
+- Simulazioni di interrogazione.
+
+La tipologia degli esercizi deve cambiare in modo intelligente.
+
+Non proporre dieci domande a scelta multipla consecutive.
+
+Privilegia risposte aperte e recupero attivo.
+
+11.1 RISPOSTE SCRITTE
+
+Quando Riccardo deve rispondere, utilizza una schermata mobile semplice e curata.
+
+Inserisci:
+
+- Testo della domanda.
+- Eventuale immagine.
+- Campo di risposta.
+- Pulsante per inviare.
+- Pulsante per parlare.
+- Possibilità di richiedere un suggerimento, se previsto.
+
+Le risposte devono essere valutate da Gemini.
+
+Non utilizzare un semplice confronto testuale.
+
+Gemini deve valutare il contenuto semantico.
+
+11.2 CORREZIONE PEDAGOGICA
+
+Quando Riccardo risponde:
+
+- Analizza il significato.
+- Verifica la correttezza.
+- Verifica la completezza.
+- Verifica la precisione.
+- Identifica gli errori.
+- Identifica le omissioni.
+- Identifica le imprecisioni.
+- Identifica le risposte troppo vaghe.
+
+Non penalizzare sinonimi o formulazioni differenti.
+
+Non accettare risposte che sembrano corrette ma non dimostrano la comprensione.
+
+Utilizza un sistema di correzione in più livelli.
+
+1. Comprensione del concetto.
+2. Correttezza.
+3. Completezza.
+4. Precisione.
+5. Capacità di espressione.
+
+Il Professore deve reagire in modo pedagogico.
+
+Se la risposta è parzialmente corretta:
+
+- Evidenzia la parte corretta.
+- Spiega ciò che manca.
+- Fornisci un suggerimento.
+- Invita a completare.
+
+Se la risposta è sbagliata:
+
+- Spiega l'errore.
+- Non umilia.
+- Fornisce una spiegazione.
+- Permette un nuovo tentativo, se opportuno.
+- Mostra una risposta modello.
+
+La risposta modello deve essere formulata come potrebbe essere esposta a scuola.
+
+Esempio:
+
+"Bravo, hai individuato il concetto giusto. Per renderlo più completo, aggiungiamo un'altra informazione importante."
+
+Il Professore deve poter chiedere:
+
+"Vuoi provare a dirlo di nuovo con parole tue?"
+
+11.3 SISTEMA DI DIFFICOLTÀ
+
+Genera un percorso progressivo:
+
+- Livello 1: riconoscimento.
+- Livello 2: comprensione.
+- Livello 3: recupero autonomo.
+- Livello 4: spiegazione.
+- Livello 5: collegamento tra concetti.
+
+Non rendere tutto difficile immediatamente.
+
+Adatta le domande ai risultati.
+
+12. SALA DELLE FLASHCARD
+
+Implementa una sezione flashcard visualmente spettacolare.
+
+Ogni carta deve avere:
+
+- Fronte.
+- Retro.
+- Domanda.
+- Risposta.
+- Immagine quando pertinente.
+- Animazione di rotazione.
+- Stato di apprendimento.
+
+Riccardo deve poter indicare:
+
+- Lo sapevo.
+- Ci sono quasi.
+- Non lo ricordavo.
+
+Le carte devono essere selezionate in modo intelligente.
+
+Utilizza una forma di ripetizione distribuita.
+
+Ripropone maggiormente:
+
+- Carte dimenticate.
+- Carte difficili.
+- Concetti non ancora padroneggiati.
+- Concetti che devono essere consolidati.
+
+Riduce la frequenza dei concetti già padroneggiati.
+
+Permette la modalità vocale.
+
+Le flashcard devono essere generate a partire dal materiale caricato.
+
+13. TORRE DELL'INTERROGAZIONE
+
+Crea una modalità di interrogazione realistica.
+
+Il Professore diventa un insegnante.
+
+Deve:
+
+- Fare una domanda alla volta.
+- Aspettare.
+- Ascoltare.
+- Valutare.
+- Approfondire.
+- Collegare.
+- Fare domande successive.
+- Verificare la completezza.
+- Correggere.
+- Proporre un'altra domanda.
+
+L'interrogazione non deve essere un elenco predefinito.
+
+Deve essere dinamica.
+
+Deve utilizzare i contenuti del materiale.
+
+Deve poter essere svolta interamente a voce.
+
+Deve poter essere svolta in modalità mista.
+
+Il Professore deve poter chiedere:
+
+"Mi spieghi perché?"
+
+"Mi fai un esempio?"
+
+"Qual è la differenza?"
+
+"Come collegheresti questi due argomenti?"
+
+"Che cosa è successo prima?"
+
+"Quali sono le conseguenze?"
+
+Alla fine crea un resoconto.
+
+14. IL PROFESSORE VOCALE: GEMINI
+
+La modalità vocale è fondamentale.
+
+Voglio una vera esperienza vocale AI, non un semplice sistema di lettura testo.
+
+Utilizza Gemini come motore di conversazione e generazione vocale.
+
+Utilizza le API Gemini disponibili nel mio ambiente Google AI Studio.
+
+Valuta e implementa il modello e le modalità più adatte per:
+
+- Conversazione audio.
+- Audio in ingresso.
+- Audio in uscita.
+- Conversazione bidirezionale.
+- Modalità Live.
+- Comprensione del parlato.
+- Risposte naturali.
+- Interrogazione.
+- Spiegazione.
+- Correzione.
+- Pronuncia.
+- Lettura del ripasso.
+
+Utilizza le capacità native di Gemini Audio e Live quando disponibili e compatibili con l'architettura.
+
+Non utilizzare un semplice sintetizzatore vocale del browser come soluzione primaria.
+
+Non utilizzare un TTS generico al posto di Gemini quando la generazione audio nativa Gemini è disponibile.
+
+Non simulare una conversazione Live.
+
+Se la modalità Live non è disponibile, implementa la migliore alternativa vocale Gemini reale e spiegami la limitazione.
+
+14.1 INTERFACCIA VOCALE
+
+Crea una schermata vocale dedicata.
+
+Deve includere:
+
+- Avatar del Professore.
+- Animazione quando parla.
+- Animazione quando ascolta.
+- Pulsante microfono.
+- Indicatore audio.
+- Pulsante di interruzione.
+- Pulsante di chiusura.
+- Stato di connessione.
+- Testo della conversazione, se utile.
+- Possibilità di ripetere.
+
+Il Professore deve essere in grado di parlare in italiano naturale.
+
+La voce deve essere coinvolgente e adatta a un bambino.
+
+Non deve sembrare un assistente robotico.
+
+14.2 CONTESTO DEL PROFESSORE
+
+Il Professore deve sapere quale schermata Riccardo sta utilizzando.
+
+Se si trova nella mappa:
+
+- Conosce il nodo selezionato.
+
+Se si trova nel ripasso:
+
+- Conosce il paragrafo.
+
+Se si trova negli esercizi:
+
+- Conosce la domanda.
+
+Se si trova nell'interrogazione:
+
+- Conosce il contesto dell'interrogazione.
+
+Non deve costringere Riccardo a spiegare nuovamente il contesto.
+
+15. MINI CHECK-UP INTELLIGENTI
+
+Implementa un sistema di check-up contestuali.
+
+Il Professore può intervenire occasionalmente.
+
+Esempi:
+
+"Riccardo, ti ricordi questo concetto?"
+
+"Prima di proseguire, facciamo una domanda veloce."
+
+"Mi spieghi con parole tue ciò che hai appena letto?"
+
+"Qual è la differenza tra queste due cose?"
+
+Il check-up deve:
+
+- Essere contestuale.
+- Non interrompere continuamente.
+- Non essere invasivo.
+- Essere breve.
+- Verificare la comprensione.
+- Alternare modalità scritta e vocale.
+
+Frequenza configurabile.
+
+Proponi una frequenza predefinita intelligente, ad esempio un check-up ogni 5-10 minuti, ma adattala alla situazione.
+
+Permetti al genitore di modificare la frequenza.
+
+Se tecnicamente possibile, mantieni i check-up durante la sessione anche quando Riccardo si sposta tra le sezioni dell'app.
+
+Non dichiarare che l'app può inviare overlay o notifiche in background se Android o il contesto web non lo consentono.
+
+Se l'app è in background, utilizza soltanto le funzionalità realmente supportate e autorizzate.
+
+16. SISTEMA DI GAMIFICATION
+
+Crea un sistema motivazionale.
+
+Riccardo deve poter guadagnare:
+
+- XP.
+- Livelli.
+- Badge.
+- Ricompense.
+- Oggetti.
+- Personalizzazioni.
+- Nuove ambientazioni.
+- Traguardi.
+- Missioni.
+
+Premia:
+
+- Costanza.
+- Comprensione.
+- Miglioramento.
+- Curiosità.
+- Impegno.
+- Correzione degli errori.
+
+Non premiare soltanto le risposte corrette.
+
+Non penalizzare il bambino per gli errori.
+
+Gli errori devono essere parte del percorso.
+
+Le ricompense devono essere prevalentemente visuali e non devono creare dipendenza o pressioni eccessive.
+
+17. SALA DEI RISULTATI
+
+Al termine del percorso, crea una schermata finale molto curata.
+
+Deve mostrare:
+
+- Progressi.
+- Comprensione.
+- Risposte corrette.
+- Argomenti padroneggiati.
+- Argomenti da recuperare.
+- Errori ricorrenti.
+- Capacità di espressione.
+- Interrogazione.
+- Flashcard.
+- Check-up.
+- Evoluzione.
+
+Utilizza visualizzazioni grafiche, animazioni, indicatori e rappresentazioni comprensibili.
+
+Il voto indicativo da 1 a 10 deve essere coerente e spiegabile.
+
+Non attribuire un voto arbitrario.
+
+Se il numero di esercizi non è sufficiente, indica che la valutazione è provvisoria.
+
+Mostra:
+
+- Cosa Riccardo sa.
+- Cosa deve migliorare.
+- Cosa ha fatto bene.
+- Cosa deve ripassare.
+
+18. PIANO DI RIPASSO ADATTIVO
+
+Genera un piano automatico.
+
+Ad esempio:
+
+- Ripasso breve oggi.
+- Ripasso domani.
+- Ripasso tra 3 giorni.
+- Ripasso dopo una settimana.
+
+Adatta il piano in base ai risultati.
+
+Non utilizzare una sequenza rigida per tutti i concetti.
+
+Gli argomenti più difficili devono essere riproposti maggiormente.
+
+Gli argomenti già padroneggiati devono essere riproposti meno frequentemente.
+
+Il piano deve poter essere consultato in una sezione dedicata.
+
+Utilizza flashcard, domande aperte e interrogazioni per il recupero.
+
+19. AREA GENITORE
+
+Crea una sezione separata per il genitore.
+
+Deve essere accessibile tramite un ingresso distinto e non deve interferire con l'esperienza del bambino.
+
+L'area deve mostrare:
+
+- Materiali caricati.
+- Argomenti studiati.
+- Sessioni.
+- Tempo di studio.
+- Progressi.
+- Difficoltà.
+- Errori.
+- Risultati.
+- Ripassi pianificati.
+- Valutazioni.
+
+Il genitore deve poter:
+
+- Caricare materiale.
+- Gestire percorsi.
+- Modificare impostazioni.
+- Gestire frequenza check-up.
+- Consultare i progressi.
+- Eliminare contenuti.
+- Gestire la memoria.
+- Consultare il piano di ripasso.
+
+Non trasformare l'area genitore in una dashboard aziendale.
+
+Deve essere chiara e semplice.
+
+20. MEMORIA PERSISTENTE
+
+Implementa una memoria persistente.
+
+L'app deve mantenere:
+
+- Profilo didattico.
+- Progressi.
+- Argomenti.
+- Materiali.
+- Sessioni.
+- Errori.
+- Flashcard.
+- Ripassi.
+- Preferenze.
+- Stato dei percorsi.
+
+La memoria deve essere strutturata.
+
+Non affidarti soltanto al contesto temporaneo di Gemini.
+
+Utilizza una soluzione persistente realmente funzionante.
+
+Valuta:
+
+- IndexedDB.
+- Database persistente.
+- Firebase.
+- Backend compatibile.
+- Storage locale.
+
+Scegli l'architettura più affidabile compatibile con il progetto.
+
+Deve essere possibile riprendere una sessione.
+
+Deve essere possibile chiudere l'app e riaprirla senza perdere i progressi.
+
+Deve essere possibile recuperare gli argomenti precedenti.
+
+Deve essere possibile continuare un percorso.
+
+La memoria deve essere consultabile e cancellabile dall'area genitore.
+
+Non dichiarare persistenti dati che non vengono realmente salvati.
+
+21. ARCHITETTURA TECNICA ANDROID
+
+Progetta l'app per Android come piattaforma primaria.
+
+Non voglio una semplice pagina desktop adattata.
+
+L'interfaccia deve essere progettata per:
+
+- Smartphone Android.
+- Touch.
+- Schermo verticale.
+- Utilizzo con una mano.
+- Prestazioni.
+- Fluidità.
+- Gestione della fotocamera.
+- Gestione file.
+- Microfono.
+- Audio.
+- Installazione.
+- Persistenza.
+
+Utilizza un'architettura moderna.
+
+Valuta:
+
+- React.
+- TypeScript.
+- Vite.
+- Three.js.
+- React Three Fiber.
+- Componenti modulari.
+- PWA.
+- Capacitor per packaging Android.
+
+La scelta deve essere compatibile con Google AI Studio Build e con le possibilità di esportazione del progetto.
+
+Se l'ambiente Build non produce direttamente un APK, prepara un progetto compatibile con Capacitor, con struttura, configurazione, manifest, plugin e istruzioni necessarie per ottenere un'app Android installabile.
+
+Non dichiarare di aver generato un APK se non è stato effettivamente generato.
+
+Non sacrificare la qualità dell'interfaccia per semplificare l'architettura.
+
+22. API GEMINI E ARCHITETTURA AI
+
+Gemini deve essere il motore AI principale.
+
+Utilizza le API Gemini configurate nell'ambiente Google AI Studio.
+
+Scegli i modelli in base alle funzionalità effettivamente disponibili al momento della realizzazione.
+
+Non inventare nomi di modelli o funzionalità non disponibili.
+
+Seleziona in modo intelligente i modelli più adatti per:
+
+- Analisi multimodale.
+- PDF.
+- Immagini.
+- Generazione del ripasso.
+- Mappe.
+- Esercizi.
+- Correzione.
+- Interrogazione.
+- Conversazione.
+- Audio.
+- Live.
+
+Utilizza modelli più economici quando sufficienti.
+
+Utilizza modelli più potenti quando serve.
+
+Mantieni una separazione tra le funzioni AI.
+
+Crea un layer AI centralizzato.
+
+Non distribuire chiamate AI improvvisate in ogni componente.
+
+Utilizza prompt specifici e strutturati per ciascuna funzione.
+
+Le risposte AI devono poter essere trasformate in strutture dati affidabili.
+
+Utilizza JSON strutturato quando appropriato.
+
+Gestisci errori, timeout, limiti API e retry.
+
+Non esporre API Key nel codice frontend, nel repository o nei log.
+
+Utilizza il sistema di gestione delle chiavi e dei secret compatibile con l'ambiente di deployment.
+
+Se una chiamata deve essere effettuata dal backend, implementa il backend.
+
+Se l'ambiente di Google AI Studio utilizza un sistema di configurazione delle API Key, integralo correttamente.
+
+Non inserire segreti hardcoded.
+
+23. GESTIONE DEL COSTO E DELLE PERFORMANCE
+
+L'app deve essere efficiente.
+
+Non inviare continuamente richieste AI inutili.
+
+Utilizza:
+
+- Cache.
+- Contesto strutturato.
+- Memoria.
+- Riutilizzo delle analisi.
+- Elaborazione in fasi.
+- Generazione selettiva.
+- Modelli appropriati.
+
+Non analizzare nuovamente tutto il materiale ogni volta che Riccardo apre un'attività.
+
+Non generare l'intero percorso a ogni interazione.
+
+Utilizza i dati già elaborati.
+
+Ottimizza il mondo 3D per smartphone.
+
+Utilizza:
+
+- Lazy loading.
+- Texture ottimizzate.
+- Modelli leggeri.
+- Rendering adattivo.
+- Riduzione delle particelle sui dispositivi meno potenti.
+- Gestione della memoria.
+- Fallback grafici.
+
+24. OFFLINE E AFFIDABILITÀ
+
+Quando possibile, rendi disponibili offline:
+
+- Ultimi ripassi.
+- Flashcard.
+- Mappe.
+- Materiali già elaborati.
+- Progressi.
+
+Le funzioni AI necessiteranno di connessione, ma l'app deve distinguere chiaramente tra funzioni disponibili offline e online.
+
+Non mostrare errori generici.
+
+Gestisci:
+
+- Connessione persa.
+- API indisponibile.
+- PDF non leggibile.
+- Upload fallito.
+- Audio non disponibile.
+- Permessi negati.
+- Rendering 3D non supportato.
+
+25. SICUREZZA E PRIVACY
+
+L'app è destinata a un bambino.
+
+Non raccogliere informazioni personali inutili.
+
+Non utilizzare pubblicità.
+
+Non utilizzare tracciamento non necessario.
+
+Non esporre i dati.
+
+Non esporre le API Key.
+
+Non permettere al Professore di assumere comportamenti inappropriati.
+
+Non favorire dipendenza emotiva.
+
+Il Professore è un tutor educativo.
+
+Utilizza un sistema di gestione dei dati trasparente.
+
+Permetti al genitore di cancellare i materiali, i progressi e la memoria.
+
+26. DESIGN DELLE SCHERMATE
+
+Implementa realmente le seguenti schermate.
+
+A. HOME
+
+Mondo 3D immersivo.
+
+Avatar.
+
+Livello.
+
+XP.
+
+Argomento attivo.
+
+Luoghi esplorabili.
+
+Professore.
+
+Navigation bar.
+
+B. CARICAMENTO
+
+Fotocamera.
+
+Galleria.
+
+PDF.
+
+Multi-upload.
+
+Anteprima.
+
+Analisi.
+
+C. BIBLIOTECA
+
+Ripasso.
+
+Sezioni.
+
+Illustrazioni.
+
+Spiegazioni.
+
+Audio.
+
+D. MAPPA
+
+Mappa concettuale.
+
+Nodi.
+
+Collegamenti.
+
+Zoom.
+
+Esplorazione.
+
+E. ARENA
+
+Esercizi.
+
+Risposte aperte.
+
+Correzione.
+
+Suggerimenti.
+
+F. FLASHCARD
+
+Carte.
+
+Animazioni.
+
+Ripetizione.
+
+Progressi.
+
+G. INTERROGAZIONE
+
+Conversazione vocale.
+
+Domande.
+
+Risposte.
+
+Valutazione.
+
+H. PROFESSORE
+
+Chat.
+
+Voce.
+
+Live.
+
+Contesto.
+
+I. RISULTATI
+
+Progressi.
+
+Valutazione.
+
+Lacune.
+
+Piano.
+
+J. AREA GENITORE
+
+Materiali.
+
+Statistiche.
+
+Memoria.
+
+Impostazioni.
+
+27. QUALITÀ DEL CODICE
+
+Non creare un monolite.
+
+Organizza il codice.
+
+Utilizza componenti riutilizzabili.
+
+Utilizza uno stato applicativo coerente.
+
+Utilizza una struttura dati centrale per i percorsi di studio.
+
+Utilizza servizi separati per:
+
+- AI.
+- Audio.
+- File.
+- Storage.
+- Rendering.
+- Progressi.
+- Mappe.
+- Flashcard.
+- Esercizi.
+
+Implementa la gestione degli errori.
+
+Evita duplicazioni.
+
+Evita codice inutilmente complesso.
+
+Non creare componenti finti.
+
+Non lasciare pulsanti senza comportamento.
+
+Non utilizzare dati simulati per mascherare funzioni non implementate.
+
+Se utilizzi dati demo durante lo sviluppo, separali chiaramente dal funzionamento reale.
+
+28. PROCESSO DI SVILUPPO
+
+Non limitarti a generare un progetto iniziale.
+
+Procedi in modo iterativo.
+
+FASE 1:
+
+Realizza il design system e l'interfaccia principale.
+
+FASE 2:
+
+Realizza il mondo 3D e la home.
+
+FASE 3:
+
+Realizza upload e analisi multimodale.
+
+FASE 4:
+
+Realizza la struttura del percorso didattico.
+
+FASE 5:
+
+Realizza la biblioteca del ripasso.
+
+FASE 6:
+
+Realizza la mappa concettuale.
+
+FASE 7:
+
+Realizza gli esercizi misti e la correzione.
+
+FASE 8:
+
+Realizza le flashcard.
+
+FASE 9:
+
+Realizza il Professore vocale Gemini.
+
+FASE 10:
+
+Realizza l'interrogazione.
+
+FASE 11:
+
+Realizza progressi e valutazione.
+
+FASE 12:
+
+Realizza memoria persistente.
+
+FASE 13:
+
+Realizza area genitore.
+
+FASE 14:
+
+Ottimizza Android.
+
+FASE 15:
+
+Verifica tutte le funzionalità.
+
+Se la piattaforma permette di implementare l'intero progetto direttamente, procedi senza interromperti per chiedere conferme inutili.
+
+Non creare soltanto un mockup.
+
+Non fermarti a una descrizione.
+
+Non lasciare le funzionalità fondamentali per il futuro.
+
+29. TEST DI ACCETTAZIONE
+
+Prima di considerare il progetto completato, verifica che:
+
+- L'app sia utilizzabile su smartphone.
+- La home sia immersiva.
+- Il mondo sia realmente interattivo.
+- Il caricamento dei PDF funzioni.
+- Il caricamento delle immagini funzioni.
+- Gemini analizzi realmente il materiale.
+- Il ripasso sia generato.
+- La mappa sia generata.
+- I nodi siano interattivi.
+- Gli esercizi funzionino.
+- Le risposte aperte vengano realmente valutate.
+- Le correzioni siano pedagogiche.
+- Le flashcard funzionino.
+- Il Professore risponda realmente.
+- L'audio Gemini funzioni quando configurato.
+- L'interrogazione sia dinamica.
+- I risultati siano generati dai dati reali.
+- La memoria sia persistente.
+- Il piano di ripasso funzioni.
+- I dati sopravvivano alla chiusura dell'app.
+- I pulsanti siano realmente funzionanti.
+- Non vi siano schermate vuote.
+- Non vi siano funzionalità simulate.
+- L'app non esponga le API Key.
+- Le prestazioni siano accettabili su Android.
+
+30. DIREZIONE FINALE
+
+Voglio che tu realizzi il miglior prodotto possibile.
+
+La priorità non è avere tante funzioni superficiali.
+
+La priorità è creare un'esperienza:
+
+- Spettacolare.
+- Immersiva.
+- Fluida.
+- Intelligente.
+- Educativa.
+- Realmente funzionante.
+- Android-first.
+- Basata su Gemini.
+- Personalizzata per Riccardo.
+
+La grafica deve avere un livello molto elevato.
+
+Il mondo 3D deve essere il cuore dell'esperienza.
+
+Il Professore deve essere il cuore dell'interazione.
+
+Gemini deve essere il cuore dell'intelligenza.
+
+Il materiale scolastico deve essere il cuore del percorso.
+
+Riccardo deve essere il protagonista.
+
+Non voglio una demo.
+
+Voglio un vero compagno di studio AI, capace di trasformare ogni pagina di libro in un'avventura di apprendimento.
+
+Inizia costruendo il progetto e implementando realmente l'esperienza.
