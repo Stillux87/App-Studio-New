@@ -14,8 +14,11 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice as AndroidTtsVoice
 import android.util.Log
 import com.example.data.ai.GeminiProfessorService
+import com.example.data.ai.SynthesizedAudio
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -49,6 +53,9 @@ class ProfessorVoiceController(
     private var mediaPlayer: MediaPlayer? = null
     private var audioTrack: AudioTrack? = null
     private var speakJob: Job? = null
+    private val audioCache = object : LinkedHashMap<String, SynthesizedAudio>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SynthesizedAudio>?): Boolean = size > 24
+    }
 
     private val _status = MutableStateFlow(VoiceEngineStatus.READY)
     val status: StateFlow<VoiceEngineStatus> = _status.asStateFlow()
@@ -72,10 +79,31 @@ class ProfessorVoiceController(
         fallbackTts = TextToSpeech(context.applicationContext) { initStatus ->
             if (initStatus == TextToSpeech.SUCCESS) {
                 fallbackTts?.language = Locale.ITALIAN
-                fallbackTts?.setSpeechRate(0.95f)
-                fallbackTts?.setPitch(1.02f)
+                selectBestItalianNeuralVoice(fallbackTts)
+                fallbackTts?.setSpeechRate(1.02f)
+                fallbackTts?.setPitch(1.0f)
                 ttsReady = true
             }
+        }
+    }
+
+    private fun selectBestItalianNeuralVoice(tts: TextToSpeech?) {
+        try {
+            val voices = tts?.voices ?: return
+            val italianVoices = voices.filter { it.locale?.language.equals("it", ignoreCase = true) }
+            val best = italianVoices.maxByOrNull { v ->
+                var score = v.quality
+                if (v.name.contains("network", ignoreCase = true)) score += 150
+                if (v.name.contains("itd", ignoreCase = true) || v.name.contains("itc", ignoreCase = true)) score += 80
+                if (v.quality >= AndroidTtsVoice.QUALITY_HIGH) score += 100
+                score
+            }
+            if (best != null) {
+                tts.voice = best
+                Log.i("ProfessorVoice", "Selected fallback Italian voice: ${best.name} (quality=${best.quality})")
+            }
+        } catch (e: Exception) {
+            Log.w("ProfessorVoice", "Could not select neural fallback voice: ${e.message}")
         }
     }
 
@@ -192,14 +220,149 @@ class ProfessorVoiceController(
         _lastSpokenText.value = text
         speakJob = scope.launch {
             _status.value = VoiceEngineStatus.THINKING
-            val geminiAudio = geminiService.synthesizeProfessorSpeech(text)
-            if (geminiAudio != null && geminiAudio.bytes.isNotEmpty()) {
-                val played = playAudioBytes(geminiAudio.bytes, geminiAudio.mimeType)
-                if (played) return@launch
+            val segments = splitIntoSpeechSegments(text)
+            var anyGeminiPlayed = false
+            for (segment in segments) {
+                val cacheKey = segment.trim()
+                val cached = synchronized(audioCache) { audioCache[cacheKey] }
+                if (cached != null && cached.bytes.isNotEmpty()) {
+                    val ok = playAudioBytes(cached.bytes, cached.mimeType)
+                    if (ok) {
+                        anyGeminiPlayed = true
+                        continue
+                    }
+                }
+                val streamedOk = streamAndPlaySegment(segment)
+                if (streamedOk) {
+                    anyGeminiPlayed = true
+                } else {
+                    if (!anyGeminiPlayed) {
+                        // Fall back seamlessly to high-quality Italian neural TTS on device
+                        speakWithFallbackTts(text)
+                    }
+                    return@launch
+                }
             }
-            // Fallback to device Italian TTS if Gemini native audio endpoint is unavailable
-            speakWithFallbackTts(text)
+            _isSpeaking.value = false
+            _status.value = VoiceEngineStatus.READY
         }
+    }
+
+    private suspend fun streamAndPlaySegment(segment: String): Boolean = withContext(Dispatchers.IO) {
+        var track: AudioTrack? = null
+        var sampleRate = 24000
+        var detectedMime = "audio/L16;codec=pcm;rate=24000"
+        val cacheBuffer = ByteArrayOutputStream()
+        var streamedPcm = false
+        val nonPcmBuffer = ByteArrayOutputStream()
+
+        try {
+            geminiService.streamProfessorSpeech(segment).collect { chunk ->
+                detectedMime = chunk.mimeType
+                val isPcm = detectedMime.contains("pcm", ignoreCase = true) ||
+                    detectedMime.contains("L16", ignoreCase = true)
+
+                if (isPcm) {
+                    if (track == null) {
+                        sampleRate = extractSampleRate(detectedMime) ?: 24000
+                        val minBuf = AudioTrack.getMinBufferSize(
+                            sampleRate,
+                            AudioFormat.CHANNEL_OUT_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT
+                        ).coerceAtLeast(4096)
+                        track = AudioTrack.Builder()
+                            .setAudioAttributes(
+                                AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                    .build()
+                            )
+                            .setAudioFormat(
+                                AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setSampleRate(sampleRate)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                    .build()
+                            )
+                            .setBufferSizeInBytes(minBuf * 2)
+                            .setTransferMode(AudioTrack.MODE_STREAM)
+                            .build()
+                        audioTrack = track
+                        _isSpeaking.value = true
+                        _status.value = VoiceEngineStatus.SPEAKING_GEMINI
+                        track?.play()
+                    }
+                    streamedPcm = true
+                    cacheBuffer.write(chunk.bytes)
+                    track?.write(chunk.bytes, 0, chunk.bytes.size, AudioTrack.WRITE_BLOCKING)
+                } else {
+                    nonPcmBuffer.write(chunk.bytes)
+                }
+            }
+
+            if (streamedPcm) {
+                // Allow AudioTrack buffer tail to drain cleanly
+                kotlinx.coroutines.delay(180L)
+                try {
+                    track?.stop()
+                    track?.release()
+                } catch (_: Exception) {
+                }
+                if (audioTrack === track) audioTrack = null
+                val allBytes = cacheBuffer.toByteArray()
+                if (allBytes.isNotEmpty()) {
+                    synchronized(audioCache) {
+                        audioCache[segment.trim()] = SynthesizedAudio(allBytes, detectedMime)
+                    }
+                }
+                return@withContext true
+            }
+
+            val nonPcmBytes = nonPcmBuffer.toByteArray()
+            if (nonPcmBytes.isNotEmpty()) {
+                synchronized(audioCache) {
+                    audioCache[segment.trim()] = SynthesizedAudio(nonPcmBytes, detectedMime)
+                }
+                return@withContext playAudioBytes(nonPcmBytes, detectedMime)
+            }
+            false
+        } catch (e: CancellationException) {
+            try {
+                track?.stop()
+                track?.release()
+            } catch (_: Exception) {
+            }
+            if (audioTrack === track) audioTrack = null
+            throw e
+        } catch (e: Exception) {
+            Log.w("ProfessorVoice", "Streaming Gemini TTS failed: ${e.message}")
+            try {
+                track?.stop()
+                track?.release()
+            } catch (_: Exception) {
+            }
+            if (audioTrack === track) audioTrack = null
+            false
+        }
+    }
+
+    private fun splitIntoSpeechSegments(raw: String, maxChars: Int = 260): List<String> {
+        val cleaned = raw.replace("*", "").replace("#", "").replace("\n", ". ").trim()
+        if (cleaned.length <= maxChars) return listOf(cleaned)
+        val sentences = cleaned.split(Regex("(?<=[.!?])\\s+"))
+        val segments = mutableListOf<String>()
+        val current = StringBuilder()
+        for (s in sentences) {
+            if (s.isBlank()) continue
+            if (current.length + s.length + 1 > maxChars && current.isNotEmpty()) {
+                segments += current.toString().trim()
+                current.clear()
+            }
+            if (current.isNotEmpty()) current.append(' ')
+            current.append(s)
+        }
+        if (current.isNotEmpty()) segments += current.toString().trim()
+        return segments.take(4) // Keep spoken feedback snappy
     }
 
     fun repeatLast(voiceEnabled: Boolean = true) {

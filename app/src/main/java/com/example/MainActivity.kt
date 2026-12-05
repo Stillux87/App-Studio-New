@@ -25,12 +25,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,10 +63,14 @@ import com.example.ui.screens.MiniCheckUpDialog
 import com.example.ui.screens.ParentAreaScreen
 import com.example.ui.screens.ProfessorOverlaySheet
 import com.example.ui.screens.ResultsAndPlanScreen
+import com.example.ui.screens.SourceViewerScreen
 import com.example.ui.screens.UploadLabScreen
+import com.example.ui.screens.VisualStudyScreen
+import com.example.ui.theme.BookThemePalette
 import com.example.ui.theme.DeepNightBlue
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.GoldReward
+import com.example.ui.theme.LocalBookPalette
 import com.example.ui.theme.LuminousCyan
 import com.example.ui.theme.MidnightVoid
 import com.example.ui.theme.MistBlueText
@@ -72,6 +78,7 @@ import com.example.ui.theme.MondoProfessoreTheme
 import com.example.ui.theme.ProfessorFloatingButton
 import com.example.ui.theme.RoyalIndigoSurface
 import com.example.ui.theme.StarlightWhite
+import com.example.ui.theme.parseHexColor
 import com.example.viewmodel.AppViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -93,8 +100,8 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
 
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         )
 
         setContent {
@@ -144,6 +151,7 @@ private fun AuthenticatedWorldHost(
                 val voiceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
                 val voice = ProfessorVoiceController(appContext, gemini, voiceScope)
                 AppViewModel(
+                    appContext = appContext,
                     repository = repo,
                     geminiService = gemini,
                     voiceController = voice,
@@ -160,6 +168,13 @@ private fun AuthenticatedWorldHost(
     val activeWorld by viewModel.activeWorld.collectAsStateWithLifecycle()
     val stagedPages by viewModel.stagedPages.collectAsStateWithLifecycle()
     val analysisState by viewModel.analysisState.collectAsStateWithLifecycle()
+    val generatingExtra by viewModel.generatingExtra.collectAsStateWithLifecycle()
+    val worldCoverVersion by viewModel.worldCoverVersion.collectAsStateWithLifecycle()
+    val visualStudyBusyPage by viewModel.visualStudyBusyPage.collectAsStateWithLifecycle()
+    val visualStudyVersion by viewModel.visualStudyVersion.collectAsStateWithLifecycle()
+    val combinedConceptMap by viewModel.combinedConceptMap.collectAsStateWithLifecycle()
+    val combinedExercises by viewModel.combinedExercises.collectAsStateWithLifecycle()
+    val handwrittenTestState by viewModel.handwrittenTestState.collectAsStateWithLifecycle()
     val altExplanation by viewModel.altExplanation.collectAsStateWithLifecycle()
     val arenaState by viewModel.arenaState.collectAsStateWithLifecycle()
     val interrogationState by viewModel.interrogationState.collectAsStateWithLifecycle()
@@ -175,9 +190,10 @@ private fun AuthenticatedWorldHost(
     val bannerMessage by viewModel.bannerMessage.collectAsStateWithLifecycle()
     val syncError by viewModel.syncError.collectAsStateWithLifecycle()
 
-    var currentTab by remember { mutableStateOf(RootTab.MONDO) }
-    var activeZone by remember { mutableStateOf<WorldZone?>(null) }
-    var showProfessorSheet by remember { mutableStateOf(false) }
+    var currentTab by rememberSaveable { mutableStateOf(RootTab.MONDO) }
+    var activeZone by rememberSaveable { mutableStateOf<WorldZone?>(null) }
+    var sourceViewerInitialPage by rememberSaveable { mutableStateOf(1) }
+    var showProfessorSheet by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -211,6 +227,14 @@ private fun AuthenticatedWorldHost(
         viewModel.markZoneExplored(zone)
     }
 
+    val bookPalette = remember(activeWorld?.id, activeWorld?.primaryHex, activeWorld?.accentHex) {
+        BookThemePalette(
+            primary = parseHexColor(activeWorld?.primaryHex, ElectricBlue),
+            accent = parseHexColor(activeWorld?.accentHex, LuminousCyan)
+        )
+    }
+
+    CompositionLocalProvider(LocalBookPalette provides bookPalette) {
     Scaffold(
         containerColor = MidnightVoid,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -264,6 +288,7 @@ private fun AuthenticatedWorldHost(
                         onRemovePage = viewModel::removeStagedPage,
                         onMovePage = viewModel::moveStagedPage,
                         onAnalyze = viewModel::analyzeStagedMaterial,
+                        onCancelAnalysis = viewModel::cancelAnalysis,
                         onResetAnalysis = viewModel::resetAnalysisState,
                         onInstallRomeDemo = viewModel::installOptionalRomeDemoWorld,
                         onEnterWorld = {
@@ -271,6 +296,33 @@ private fun AuthenticatedWorldHost(
                             activeZone = null
                             currentTab = RootTab.MONDO
                         },
+                        onBack = { activeZone = null }
+                    )
+                }
+
+                WorldZone.VISIVO -> {
+                    VisualStudyScreen(
+                        world = activeWorld,
+                        busyPage = visualStudyBusyPage,
+                        visualStudyVersion = visualStudyVersion,
+                        onAnalyzePageWithAi = { pageIdx, forceRecreate ->
+                            viewModel.analyzeVisualStudyPage(context, pageIdx, forceRecreate)
+                        },
+                        onListenText = viewModel::speakText,
+                        onOpenFullPageZoom = { pageNum ->
+                            sourceViewerInitialPage = pageNum
+                            activeZone = WorldZone.FONTI
+                        },
+                        onOpenUpload = { activeZone = WorldZone.LABORATORIO },
+                        onBack = { activeZone = null }
+                    )
+                }
+
+                WorldZone.FONTI -> {
+                    SourceViewerScreen(
+                        world = activeWorld,
+                        initialPage1Based = sourceViewerInitialPage,
+                        onOpenUpload = { activeZone = WorldZone.LABORATORIO },
                         onBack = { activeZone = null }
                     )
                 }
@@ -295,6 +347,10 @@ private fun AuthenticatedWorldHost(
                                 preferVoice = false
                             )
                         },
+                        onOpenSourcePage = { pageNum ->
+                            sourceViewerInitialPage = pageNum
+                            activeZone = WorldZone.FONTI
+                        },
                         onOpenUpload = { activeZone = WorldZone.LABORATORIO },
                         onBack = { activeZone = null }
                     )
@@ -303,6 +359,9 @@ private fun AuthenticatedWorldHost(
                 WorldZone.MAPPA -> {
                     ConceptMapScreen(
                         world = activeWorld,
+                        conceptNodes = combinedConceptMap.first,
+                        conceptEdges = combinedConceptMap.second,
+                        generatingExtra = generatingExtra,
                         onNodeFocused = { node ->
                             viewModel.updateProfessorContext(
                                 screenName = "Mappa dei Concetti",
@@ -316,7 +375,7 @@ private fun AuthenticatedWorldHost(
                                 focusedDetail = "Nodo '${node.label}': ${node.explanation}"
                             )
                             showProfessorSheet = true
-                            viewModel.sendProfessorMessage("Spiegami meglio il concetto '${node.label}' con un esempio facile!")
+                            viewModel.sendProfessorMessage("Spiegami meglio il concetto '${node.label}' attenendoti alle fonti.")
                         },
                         onQuizNode = { node ->
                             viewModel.triggerMiniCheckUp(
@@ -324,6 +383,7 @@ private fun AuthenticatedWorldHost(
                                 preferVoice = false
                             )
                         },
+                        onDeepenMap = viewModel::deepenConceptMap,
                         onOpenUpload = { activeZone = WorldZone.LABORATORIO },
                         onBack = { activeZone = null }
                     )
@@ -332,20 +392,31 @@ private fun AuthenticatedWorldHost(
                 WorldZone.ARENA -> {
                     ArenaScreen(
                         world = activeWorld,
+                        exercisesList = combinedExercises,
                         arenaState = arenaState,
+                        handwrittenTestState = handwrittenTestState,
                         isListening = isListening,
+                        generatingExtra = generatingExtra,
                         onFocusExercise = { ex ->
                             viewModel.updateProfessorContext(
-                                screenName = "Arena delle Sfide",
+                                screenName = "Quiz & Verifica",
                                 focusedDetail = "Esercizio (${ex.type.labelIt}): ${ex.prompt}"
                             )
                         },
                         onSelectIndex = viewModel::selectExerciseIndex,
+                        onEnsureCategoryCovered = viewModel::ensureCategoryCovered,
                         onToggleHint = viewModel::toggleExerciseHint,
                         onSubmitAnswer = viewModel::submitExerciseAnswer,
                         onRetry = viewModel::retryCurrentExercise,
                         onStartVoiceInput = viewModel::startVoiceRecognition,
                         onStopVoiceInput = viewModel::stopVoiceRecognition,
+                        onSpeakText = viewModel::speakText,
+                        onGenerateMoreExercises = { prefType, replace ->
+                            viewModel.generateMoreExercises(preferredType = prefType, replaceType = replace)
+                        },
+                        onGeneratePrintableTest = { viewModel.generatePrintableTestPdf(context) },
+                        onGradeHandwrittenPhotos = { uris -> viewModel.gradeHandwrittenTestPhotos(context, uris) },
+                        onDismissTestReport = viewModel::dismissHandwrittenTestReport,
                         onOpenUpload = { activeZone = WorldZone.LABORATORIO },
                         onBack = { activeZone = null }
                     )
@@ -354,14 +425,16 @@ private fun AuthenticatedWorldHost(
                 WorldZone.FLASHCARD -> {
                     FlashcardScreen(
                         world = activeWorld,
+                        generatingExtra = generatingExtra,
                         onFocusCard = { card ->
                             viewModel.updateProfessorContext(
-                                screenName = "Sala delle Flashcard",
+                                screenName = "Flashcard",
                                 focusedDetail = "Flashcard: ${card.front} -> ${card.back}"
                             )
                         },
                         onRateCard = viewModel::rateFlashcard,
                         onSpeakText = viewModel::speakText,
+                        onGenerateMoreFlashcards = { topic -> viewModel.generateMoreFlashcards(focusTopic = topic) },
                         onOpenUpload = { activeZone = WorldZone.LABORATORIO },
                         onBack = { activeZone = null }
                     )
@@ -407,7 +480,9 @@ private fun AuthenticatedWorldHost(
                                 profile = profile,
                                 worlds = worlds,
                                 activeWorld = activeWorld,
+                                worldCoverVersion = worldCoverVersion,
                                 onSelectWorld = viewModel::selectActiveWorld,
+                                onDeleteWorld = viewModel::deleteWorld,
                                 onZoneSelected = openZone,
                                 onProfessorTapped = { showProfessorSheet = true },
                                 onOpenSettings = { currentTab = RootTab.GENITORE },
@@ -509,4 +584,5 @@ private fun AuthenticatedWorldHost(
         onStopVoiceInput = viewModel::stopVoiceRecognition,
         onDismiss = viewModel::dismissMiniCheckUp
     )
+    } // end CompositionLocalProvider(LocalBookPalette)
 }

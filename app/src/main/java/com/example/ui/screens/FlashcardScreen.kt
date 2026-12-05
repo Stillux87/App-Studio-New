@@ -1,9 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,44 +15,52 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.TipsAndUpdates
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,231 +70,386 @@ import com.example.data.model.StudyWorld
 import com.example.ui.theme.AmberHint
 import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.CosmicBackdrop
-import com.example.ui.theme.DeepNightBlue
-import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GameGlassPanel
 import com.example.ui.theme.GameTopBar
 import com.example.ui.theme.GlowActionButton
 import com.example.ui.theme.GoldReward
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LuminousCyan
 import com.example.ui.theme.MagentaSpark
-import com.example.ui.theme.MidnightVoid
 import com.example.ui.theme.MistBlueText
-import com.example.ui.theme.MysticViolet
 import com.example.ui.theme.RoyalIndigoSurface
 import com.example.ui.theme.StarlightWhite
 import com.example.ui.theme.SubtleOutline
+import kotlinx.coroutines.launch
 
+/**
+ * High-contrast, swipe-left/swipe-right Flashcards screen using HorizontalPager.
+ * Rich royal-navy front & deep-emerald back pop vividly against the light paper canvas!
+ */
 @Composable
 fun FlashcardScreen(
     world: StudyWorld?,
+    generatingExtra: Boolean = false,
     onFocusCard: (FlashcardItem) -> Unit,
     onRateCard: (String, Int) -> Unit,
     onSpeakText: (String) -> Unit,
+    onGenerateMoreFlashcards: (String?) -> Unit = {},
     onOpenUpload: () -> Unit,
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val scope = rememberCoroutineScope()
 
-    // Prioritize cards due soonest and lowest mastery box
-    val orderedCards = remember(world?.id, world?.flashcards) {
-        world?.flashcards
-            ?.sortedWith(compareBy<FlashcardItem> { it.masteryBox }.thenBy { it.nextReviewEpochMs })
-            .orEmpty()
+    val allCards = world?.flashcards.orEmpty()
+    val topics = remember(allCards) {
+        allCards.map { it.topicTag.ifBlank { "Generale" } }.distinct()
+    }
+    var selectedTopic by remember(world?.id) { mutableStateOf<String?>(null) }
+    var treeMode by remember(world?.id) { mutableStateOf(true) }
+    val expandedTopics = remember(world?.id) { mutableStateMapOf<String, Boolean>() }
+    val filteredCards = remember(allCards, selectedTopic) {
+        if (selectedTopic == null) allCards
+        else allCards.filter { it.topicTag.equals(selectedTopic, ignoreCase = true) }
     }
 
-    var currentIndex by remember(world?.id) { mutableIntStateOf(0) }
-    var flipped by remember(world?.id, currentIndex) { mutableStateOf(false) }
-    var autoVoiceMode by remember { mutableStateOf(false) }
-    var sessionReviewed by remember(world?.id) { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(
+        initialPage = 0,
+        pageCount = { filteredCards.size.coerceAtLeast(1) }
+    )
+    val flippedStates = remember(world?.id, selectedTopic) { mutableStateMapOf<String, Boolean>() }
 
-    val safeIndex = if (orderedCards.isEmpty()) 0 else currentIndex.coerceIn(0, orderedCards.lastIndex)
-    val currentCard = orderedCards.getOrNull(safeIndex)
+    LaunchedEffect(selectedTopic) {
+        pagerState.scrollToPage(0)
+    }
+
+    val safeIndex = pagerState.currentPage.coerceIn(0, (filteredCards.size - 1).coerceAtLeast(0))
+    val currentCard = filteredCards.getOrNull(safeIndex)
 
     LaunchedEffect(currentCard?.id) {
-        if (currentCard != null) {
-            onFocusCard(currentCard)
-            if (autoVoiceMode) {
-                onSpeakText(currentCard.front)
-            }
-        }
+        currentCard?.let(onFocusCard)
     }
 
-    val rotation by animateFloatAsState(
-        targetValue = if (flipped) 180f else 0f,
-        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-        label = "flashcardFlip"
-    )
-    val density = LocalDensity.current.density
-
-    CosmicBackdrop(primaryGlow = MagentaSpark, accentGlow = ElectricBlue) {
+    CosmicBackdrop(primaryGlow = MagentaSpark, accentGlow = LuminousCyan) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
             GameTopBar(
-                title = "Sala delle Flashcard",
-                subtitle = world?.title ?: "Ripetizione intelligente 3D",
+                title = "Flashcard (${allCards.size})",
+                subtitle = "Scorri a destra o sinistra · Tocca per girare",
                 accentColor = MagentaSpark,
                 onBack = onBack
             )
 
-            if (world == null || orderedCards.isEmpty()) {
+            if (world == null || allCards.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    GameGlassPanel(accentBorder = MagentaSpark.copy(alpha = 0.6f)) {
-                        Text(
-                            text = "Nessuna flashcard pronta",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = StarlightWhite
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Carica le pagine nel Laboratorio: Gemini creerà carte 3D con trucchi di memoria per ricordare tutto senza fatica!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MistBlueText
-                        )
-                        Spacer(Modifier.height(16.dp))
+                    GameGlassPanel(accentBorder = MagentaSpark.copy(alpha = 0.5f)) {
+                        Text("Nessuna flashcard pronta", style = MaterialTheme.typography.titleLarge, color = StarlightWhite)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Carica un PDF o le foto del libro per generare tante flashcard su tutti gli argomenti.", color = MistBlueText)
+                        Spacer(Modifier.height(14.dp))
                         GlowActionButton(
-                            text = "Vai al Laboratorio",
-                            icon = Icons.Default.AddPhotoAlternate,
+                            text = "Carica materiale",
+                            icon = Icons.Default.UploadFile,
                             modifier = Modifier.fillMaxWidth(),
-                            testTagName = "flashcard_empty_upload_btn",
                             onClick = onOpenUpload
                         )
                     }
                 }
             } else {
-                val masteredCount = orderedCards.count { it.masteryBox >= 2 }
-                val progress = masteredCount.toFloat() / orderedCards.size.coerceAtLeast(1)
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(bottom = 100.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Mastery HUD + Voice Mode Toggle
-                    GameGlassPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        accentBorder = MagentaSpark.copy(alpha = 0.45f),
-                        contentPadding = PaddingValues(14.dp)
+                    // Mode Switcher: Albero Paragrafi (Tree Structure) <-> Scorri Carte (Swipe Deck)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (treeMode) MagentaSpark else RoyalIndigoSurface)
+                                .border(1.5.dp, if (treeMode) MagentaSpark else SubtleOutline, RoundedCornerShape(14.dp))
+                                .clickable { treeMode = true }
+                                .padding(vertical = 10.dp, horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Column {
-                                Text(
-                                    text = "Carta ${safeIndex + 1} di ${orderedCards.size} · Ripetute: $sessionReviewed",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = LuminousCyan
-                                )
-                                Text(
-                                    text = "Padroneggiate: $masteredCount/${orderedCards.size}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MistBlueText
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Voce", style = MaterialTheme.typography.labelSmall, color = MistBlueText)
-                                Spacer(Modifier.width(6.dp))
-                                Switch(
-                                    checked = autoVoiceMode,
-                                    onCheckedChange = { enabled ->
-                                        autoVoiceMode = enabled
-                                        if (enabled && currentCard != null) {
-                                            onSpeakText(if (flipped) currentCard.back else currentCard.front)
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("flashcard_voice_switch"),
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = MidnightVoid,
-                                        checkedTrackColor = LuminousCyan
-                                    )
-                                )
-                            }
+                            Icon(Icons.Default.AccountTree, null, tint = if (treeMode) Color.White else StarlightWhite, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Albero Paragrafi", style = MaterialTheme.typography.labelMedium, color = if (treeMode) Color.White else StarlightWhite, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { progress.coerceIn(0.05f, 1f) },
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (!treeMode) MagentaSpark else RoyalIndigoSurface)
+                                .border(1.5.dp, if (!treeMode) MagentaSpark else SubtleOutline, RoundedCornerShape(14.dp))
+                                .clickable { treeMode = false }
+                                .padding(vertical = 10.dp, horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.Style, null, tint = if (!treeMode) Color.White else StarlightWhite, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Scorri Carte", style = MaterialTheme.typography.labelMedium, color = if (!treeMode) Color.White else StarlightWhite, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (treeMode) {
+                        // TREE-STRUCTURED FLASHCARDS: Root -> Paragraph Branches -> Detailed Cards
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = EmeraldSuccess,
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Root Banner
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFF1E3A8A), Color(0xFF6B21A8))))
+                                    .padding(14.dp)
+                            ) {
+                                Column {
+                                    Text("ALBERO DELLE FLASHCARD", style = MaterialTheme.typography.labelSmall, color = Color(0xFFBAE6FD), fontWeight = FontWeight.Bold)
+                                    Text(world.title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("${topics.size} rami/paragrafi · ${allCards.size} flashcard approfondite", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                                }
+                            }
+
+                            topics.forEachIndexed { branchIdx, topic ->
+                                val branchCards = allCards.filter { it.topicTag.ifBlank { "Generale" }.equals(topic, ignoreCase = true) }
+                                val isExpanded = expandedTopics[topic] ?: (branchIdx == 0)
+                                val masteredInBranch = branchCards.count { it.masteryBox >= 3 }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White)
+                                        .border(1.5.dp, MagentaSpark.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                                        .padding(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { expandedTopics[topic] = !isExpanded },
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(MagentaSpark),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("${branchIdx + 1}", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(topic, style = MaterialTheme.typography.titleSmall, color = StarlightWhite, fontWeight = FontWeight.Bold)
+                                            Text("${branchCards.size} flashcard · Imparate: $masteredInBranch/${branchCards.size}", style = MaterialTheme.typography.labelSmall, color = EmeraldSuccess)
+                                        }
+                                        Icon(
+                                            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = "Espandi ramo",
+                                            tint = MagentaSpark
+                                        )
+                                    }
+
+                                    AnimatedVisibility(visible = isExpanded) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(start = 14.dp, top = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            branchCards.forEach { card ->
+                                                val cardExpanded = flippedStates[card.id] == true
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(if (cardExpanded) Color(0xFF065F46) else Color(0xFF1E3A8A))
+                                                        .clickable { flippedStates[card.id] = !cardExpanded }
+                                                        .padding(12.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = card.front,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.Bold,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        IconButton(
+                                                            onClick = { onSpeakText("${card.front}. ${card.back}") },
+                                                            modifier = Modifier.size(30.dp)
+                                                        ) {
+                                                            Icon(Icons.AutoMirrored.Filled.VolumeUp, "Ascolta", tint = Color.White, modifier = Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                    AnimatedVisibility(visible = cardExpanded) {
+                                                        Column(modifier = Modifier.padding(top = 8.dp)) {
+                                                            Text(
+                                                                text = card.back,
+                                                                fontSize = 15.sp,
+                                                                lineHeight = 22.sp,
+                                                                color = Color(0xFFECFDF5)
+                                                            )
+                                                            if (card.memoryHook.isNotBlank()) {
+                                                                Spacer(Modifier.height(6.dp))
+                                                                Text(
+                                                                    text = "Per ricordare: ${card.memoryHook}",
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    color = Color(0xFFFEF08A)
+                                                                )
+                                                            }
+                                                            Spacer(Modifier.height(6.dp))
+                                                            Text(
+                                                                text = "Apri nel mazzo scorribile →",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = Color(0xFF7DD3FC),
+                                                                fontWeight = FontWeight.Bold,
+                                                                modifier = Modifier.clickable {
+                                                                    selectedTopic = topic
+                                                                    treeMode = false
+                                                                    val idxInBranch = branchCards.indexOfFirst { it.id == card.id }.coerceAtLeast(0)
+                                                                    scope.launch { pagerState.scrollToPage(idxInBranch) }
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                    if (!cardExpanded) {
+                                                        Spacer(Modifier.height(4.dp))
+                                                        Text("Tocca per aprire la risposta approfondita", style = MaterialTheme.typography.labelSmall, color = Color(0xFFBAE6FD))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                    // Topic filter row
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            TopicChip(
+                                label = "Tutte (${allCards.size})",
+                                selected = selectedTopic == null,
+                                onClick = { selectedTopic = null }
+                            )
+                        }
+                        items(topics) { topic ->
+                            val count = allCards.count { it.topicTag.equals(topic, ignoreCase = true) }
+                            TopicChip(
+                                label = "$topic ($count)",
+                                selected = selectedTopic == topic,
+                                onClick = { selectedTopic = topic }
+                            )
+                        }
+                    }
+
+                    // Progress bar
+                    val masteredCount = filteredCards.count { it.masteryBox >= 3 }
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Carta ${safeIndex + 1} di ${filteredCards.size}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = StarlightWhite,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Imparate bene: $masteredCount/${filteredCards.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = EmeraldSuccess,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { ((safeIndex + 1).toFloat() / filteredCards.size.coerceAtLeast(1)).coerceIn(0.05f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(6.dp)),
+                            color = MagentaSpark,
                             trackColor = RoyalIndigoSurface
                         )
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    // Swipeable High-Contrast HorizontalPager Flashcards!
+                    HorizontalPager(
+                        state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        pageSpacing = 14.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { pageIdx ->
+                        val card = filteredCards.getOrNull(pageIdx) ?: return@HorizontalPager
+                        val flipped = flippedStates[card.id] == true
 
-                    // 3D FLIPPABLE FLASHCARD
-                    if (currentCard != null) {
-                        val boxBadge = when (currentCard.masteryBox) {
-                            0 -> "Nuova / Da rinforzare" to AmberHint
-                            1 -> "Ci sei quasi!" to GoldReward
-                            2 -> "Quasi padrona" to LuminousCyan
-                            else -> "Super padroneggiata!" to EmeraldSuccess
-                        }
-
-                        Box(
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(315.dp)
-                                .graphicsLayer {
-                                    rotationY = rotation
-                                    cameraDistance = 14f * density
-                                }
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(
-                                    if (rotation <= 90f) {
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color(0xFF1A245A),
-                                                Color(0xFF10173B),
-                                                Color(0xFF29184F)
-                                            )
-                                        )
-                                    } else {
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color(0xFF112D48),
-                                                Color(0xFF10193C),
-                                                Color(0xFF173A3B)
-                                            )
-                                        )
-                                    }
-                                )
-                                .border(
-                                    width = 1.8.dp,
-                                    color = if (rotation <= 90f) MagentaSpark.copy(alpha = 0.75f) else EmeraldSuccess.copy(alpha = 0.8f),
-                                    shape = RoundedCornerShape(28.dp)
-                                )
-                                .clickable {
-                                    flipped = !flipped
-                                    if (autoVoiceMode) {
-                                        onSpeakText(if (flipped) currentCard.back else currentCard.front)
-                                    }
-                                }
-                                .testTag("flashcard_3d_card")
-                                .padding(22.dp)
+                                .heightIn(min = 290.dp)
+                                .clickable { flippedStates[card.id] = !flipped },
+                            shape = RoundedCornerShape(26.dp),
+                            shadowElevation = 8.dp,
+                            color = Color.Transparent
                         ) {
-                            if (rotation <= 90f) {
-                                // FRONT SIDE
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            if (!flipped) {
+                                                // Rich high-contrast deep royal indigo front
+                                                listOf(Color(0xFF1E3A8A), Color(0xFF312E81))
+                                            } else {
+                                                // Rich high-contrast deep emerald back
+                                                listOf(Color(0xFF065F46), Color(0xFF0F766E))
+                                            }
+                                        )
+                                    )
+                                    .border(
+                                        width = 2.5.dp,
+                                        color = if (!flipped) Color(0xFF60A5FA) else Color(0xFF34D399),
+                                        shape = RoundedCornerShape(26.dp)
+                                    )
+                                    .padding(22.dp)
+                            ) {
                                 Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -297,233 +459,156 @@ fun FlashcardScreen(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(boxBadge.second.copy(alpha = 0.2f))
+                                                .background(Color.White.copy(alpha = 0.16f))
                                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                                         ) {
                                             Text(
-                                                text = boxBadge.first,
+                                                text = if (!flipped) "DOMANDA · ${card.topicTag}" else "RISPOSTA",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = boxBadge.second
+                                                color = if (!flipped) Color(0xFFBAE6FD) else Color(0xFFA7F3D0),
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
-                                        IconButton(
-                                            onClick = { onSpeakText(currentCard.front) },
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(RoyalIndigoSurface)
-                                                .testTag("flashcard_speak_front_btn")
-                                        ) {
+                                        IconButton(onClick = {
+                                            onSpeakText(if (!flipped) card.front else "${card.back}. ${card.memoryHook}")
+                                        }) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                                contentDescription = "Ascolta la domanda",
-                                                tint = LuminousCyan
+                                                contentDescription = "Ascolta",
+                                                tint = Color.White
                                             )
                                         }
                                     }
 
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        if (currentCard.topicTag.isNotBlank()) {
+                                    Spacer(Modifier.height(18.dp))
+
+                                    AnimatedContent(targetState = flipped, label = "flashcard_flip_${card.id}") { showBack ->
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(
-                                                text = currentCard.topicTag.uppercase(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MagentaSpark,
-                                                letterSpacing = 1.sp
+                                                text = if (!showBack) card.front else card.back,
+                                                fontSize = 20.sp,
+                                                lineHeight = 28.sp,
+                                                color = Color.White,
+                                                textAlign = TextAlign.Center,
+                                                fontWeight = FontWeight.Bold
                                             )
-                                            Spacer(Modifier.height(8.dp))
+                                            if (showBack && card.memoryHook.isNotBlank()) {
+                                                Spacer(Modifier.height(16.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(Color(0x33FDE047))
+                                                        .border(1.dp, Color(0x88FDE047), RoundedCornerShape(14.dp))
+                                                        .padding(12.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Per ricordare: ${card.memoryHook}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = Color(0xFFFEF08A),
+                                                        textAlign = TextAlign.Center,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    )
+                                                }
+                                            }
                                         }
-                                        Text(
-                                            text = currentCard.front,
-                                            style = MaterialTheme.typography.headlineSmall,
-                                            color = StarlightWhite,
-                                            textAlign = TextAlign.Center
-                                        )
                                     }
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Flip,
-                                            contentDescription = null,
-                                            tint = MistBlueText,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                    Spacer(Modifier.height(22.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Flip, null, tint = Color.White.copy(alpha = 0.78f), modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "Tocca la carta per girarla",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MistBlueText
-                                        )
-                                    }
-                                }
-                            } else {
-                                // BACK SIDE (mirrored 180f so text reads naturally)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { rotationY = 180f },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "RISPOSTA CHIARA",
+                                            text = if (!flipped) "Tocca la carta per vedere la risposta · Scorri per cambiare" else "Tocca per tornare alla domanda",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = EmeraldSuccess,
-                                            fontWeight = FontWeight.Bold
+                                            color = Color.White.copy(alpha = 0.82f)
                                         )
-                                        IconButton(
-                                            onClick = { onSpeakText(currentCard.back) },
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(RoyalIndigoSurface)
-                                                .testTag("flashcard_speak_back_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                                contentDescription = "Ascolta la risposta",
-                                                tint = EmeraldSuccess
-                                            )
-                                        }
                                     }
-
-                                    Text(
-                                        text = currentCard.back,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = StarlightWhite,
-                                        textAlign = TextAlign.Center
-                                    )
-
-                                    if (currentCard.memoryHook.isNotBlank()) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(GoldReward.copy(alpha = 0.14f))
-                                                .border(1.dp, GoldReward.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                                .padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.TipsAndUpdates,
-                                                contentDescription = null,
-                                                tint = GoldReward,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                text = currentCard.memoryHook,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = StarlightWhite
-                                            )
-                                        }
-                                    } else {
-                                        Spacer(Modifier.height(4.dp))
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        if (!flipped) {
-                            GlowActionButton(
-                                text = "Gira la Carta",
-                                icon = Icons.Default.Flip,
-                                startColor = MagentaSpark,
-                                endColor = MysticViolet,
-                                modifier = Modifier.fillMaxWidth(),
-                                testTagName = "flashcard_flip_button",
-                                onClick = {
-                                    flipped = true
-                                    if (autoVoiceMode) onSpeakText(currentCard.back)
-                                }
-                            )
-                        } else {
-                            Text(
-                                text = "Com'è andata? Scegli onestamente per allenare la memoria!",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MistBlueText,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                RatingPillButton(
-                                    label = "Non lo\nricordavo",
-                                    accent = CoralAlert,
-                                    testTag = "flashcard_rate_forgot",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onRateCard(currentCard.id, 0)
-                                        sessionReviewed++
-                                        flipped = false
-                                        currentIndex = (safeIndex + 1) % orderedCards.size
-                                    }
-                                )
-                                RatingPillButton(
-                                    label = "Ci sono\nquasi",
-                                    accent = AmberHint,
-                                    testTag = "flashcard_rate_almost",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onRateCard(currentCard.id, 1)
-                                        sessionReviewed++
-                                        flipped = false
-                                        currentIndex = (safeIndex + 1) % orderedCards.size
-                                    }
-                                )
-                                RatingPillButton(
-                                    label = "Lo sapevo!\n+15 XP",
-                                    accent = EmeraldSuccess,
-                                    testTag = "flashcard_rate_knew",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onRateCard(currentCard.id, 2)
-                                        sessionReviewed++
-                                        flipped = false
-                                        currentIndex = (safeIndex + 1) % orderedCards.size
-                                    }
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(DeepNightBlue)
-                                    .border(1.dp, SubtleOutline, RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        flipped = false
-                                        currentIndex = (safeIndex + 1) % orderedCards.size
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                                    .testTag("flashcard_skip_button")
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Refresh, null, tint = LuminousCyan, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Passa alla prossima carta", style = MaterialTheme.typography.labelMedium, color = StarlightWhite)
                                 }
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(110.dp))
+                    // Rating pills when the active card is flipped
+                    currentCard?.let { card ->
+                        if (flippedStates[card.id] == true) {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Text(
+                                    text = "Quanto la sapevi?",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = StarlightWhite,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    RatingPill(
+                                        label = "Da rivedere",
+                                        color = CoralAlert,
+                                        icon = Icons.Default.Refresh,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            onRateCard(card.id, 0)
+                                            if (safeIndex < filteredCards.lastIndex) {
+                                                scope.launch { pagerState.animateScrollToPage(safeIndex + 1) }
+                                            }
+                                        }
+                                    )
+                                    RatingPill(
+                                        label = "Quasi",
+                                        color = AmberHint,
+                                        icon = Icons.Default.ThumbUp,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            onRateCard(card.id, 1)
+                                            if (safeIndex < filteredCards.lastIndex) {
+                                                scope.launch { pagerState.animateScrollToPage(safeIndex + 1) }
+                                            }
+                                        }
+                                    )
+                                    RatingPill(
+                                        label = "La so bene!",
+                                        color = EmeraldSuccess,
+                                        icon = Icons.Default.CheckCircle,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            onRateCard(card.id, 3)
+                                            if (safeIndex < filteredCards.lastIndex) {
+                                                scope.launch { pagerState.animateScrollToPage(safeIndex + 1) }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    } // end else (!treeMode)
+
+                    // Generate more flashcards button
+                    if (allCards.size < 40) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            OutlinedButton(
+                                onClick = { onGenerateMoreFlashcards(selectedTopic) },
+                                enabled = !generatingExtra,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (generatingExtra) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = GoldReward)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Genero altre 10 flashcard...", color = GoldReward)
+                                } else {
+                                    Icon(Icons.Default.AutoAwesome, null, tint = GoldReward, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (selectedTopic != null) "Genera altre 10 flashcard su «$selectedTopic»" else "Genera altre 10 flashcard",
+                                        color = GoldReward
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -531,29 +616,47 @@ fun FlashcardScreen(
 }
 
 @Composable
-private fun RatingPillButton(
+private fun TopicChip(
     label: String,
-    accent: Color,
-    testTag: String,
-    modifier: Modifier = Modifier,
+    selected: Boolean,
     onClick: () -> Unit
 ) {
     Box(
-        modifier = modifier
-            .height(64.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(accent.copy(alpha = 0.20f))
-            .border(1.5.dp, accent, RoundedCornerShape(18.dp))
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) MagentaSpark else RoyalIndigoSurface)
+            .border(1.dp, if (selected) MagentaSpark else SubtleOutline, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = StarlightWhite,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            color = if (selected) Color.White else StarlightWhite,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
         )
+    }
+}
+
+@Composable
+private fun RatingPill(
+    label: String,
+    color: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.14f))
+            .border(1.5.dp, color, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
     }
 }

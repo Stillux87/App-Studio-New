@@ -3,27 +3,38 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ColorContainerPrimary = androidx.compose.ui.graphics.Color(0xFF17357A)
-private val ColorContainerSecondary = androidx.compose.ui.graphics.Color(0xFF33206B)
-private val ColorContainerGold = androidx.compose.ui.graphics.Color(0xFF473409)
+@Immutable
+data class BookThemePalette(
+    val primary: Color = ElectricBlue,
+    val accent: Color = LuminousCyan
+)
 
-private val MondoProfessoreColorScheme = darkColorScheme(
+val LocalBookPalette = staticCompositionLocalOf { BookThemePalette() }
+
+private val ColorContainerPrimary = Color(0xFFDFEAFE)
+private val ColorContainerSecondary = Color(0xFFECE4FF)
+private val ColorContainerGold = Color(0xFFFFF3D6)
+
+private val MondoProfessoreColorScheme = lightColorScheme(
     primary = ElectricBlue,
-    onPrimary = StarlightWhite,
+    onPrimary = Color.White,
     primaryContainer = ColorContainerPrimary,
-    onPrimaryContainer = LuminousCyan,
+    onPrimaryContainer = Color(0xFF10347A),
     secondary = MysticViolet,
-    onSecondary = StarlightWhite,
+    onSecondary = Color.White,
     secondaryContainer = ColorContainerSecondary,
-    onSecondaryContainer = StarlightWhite,
+    onSecondaryContainer = Color(0xFF33187A),
     tertiary = GoldReward,
-    onTertiary = MidnightVoid,
+    onTertiary = Color.White,
     tertiaryContainer = ColorContainerGold,
-    onTertiaryContainer = GoldReward,
+    onTertiaryContainer = Color(0xFF5A3700),
     background = MidnightVoid,
     onBackground = StarlightWhite,
     surface = DeepNightBlue,
@@ -32,7 +43,7 @@ private val MondoProfessoreColorScheme = darkColorScheme(
     onSurfaceVariant = MistBlueText,
     outline = SubtleOutline,
     error = CoralAlert,
-    onError = StarlightWhite
+    onError = Color.White
 )
 
 val GameShapes = Shapes(

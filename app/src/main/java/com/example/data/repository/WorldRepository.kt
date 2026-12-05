@@ -27,10 +27,12 @@ import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
 class WorldRepository(
@@ -187,6 +189,11 @@ class WorldRepository(
                 throw error
             }
 
+    private fun sanitizeHex(raw: String, fallback: String): String {
+        val trimmed = raw.trim().take(12)
+        return if (trimmed.length in 4..12 && trimmed.startsWith("#")) trimmed else fallback
+    }
+
     suspend fun createStudyWorld(userId: String, world: StudyWorld): Result<String> {
         val worldId = "w_" + UUID.randomUUID().toString().replace("-", "").take(16)
         val path = "users/$userId/worlds/$worldId"
@@ -197,8 +204,8 @@ class WorldRepository(
                 "title" to world.title.trim().take(140).ifBlank { "Nuovo Percorso" },
                 "subject" to world.subject.trim().take(80).ifBlank { "Studio" },
                 "worldArchetype" to world.worldArchetype.name,
-                "primaryHex" to world.primaryHex.take(12).ifBlank { "#2D7DFF" },
-                "accentHex" to world.accentHex.take(12).ifBlank { "#38E8FF" },
+                "primaryHex" to sanitizeHex(world.primaryHex, "#2D7DFF"),
+                "accentHex" to sanitizeHex(world.accentHex, "#38E8FF"),
                 "summary" to world.summary.trim().take(2000).ifBlank { "Percorso di studio interattivo." },
                 "sourceType" to if (world.sourceType == "DEMO_SAMPLE") "DEMO_SAMPLE" else "UPLOADED",
                 "sourcePageCount" to world.sourcePageCount.coerceIn(0, 100),
@@ -216,10 +223,17 @@ class WorldRepository(
             if (!world.illegibleNotes.isNullOrBlank()) {
                 payload["illegibleNotes"] = world.illegibleNotes.take(1000)
             }
-            db.collection("users").document(uid)
-                .collection("worlds").document(worldId)
-                .set(payload).await()
+            Log.d(TAG, "Saving new StudyWorld to Firestore: $path")
+            withTimeout(25_000L) {
+                db.collection("users").document(uid)
+                    .collection("worlds").document(worldId)
+                    .set(payload).await()
+            }
+            Log.d(TAG, "Saved StudyWorld successfully: $path")
             Result.success(worldId)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Firestore write timed out for $path", e)
+            Result.failure(IllegalStateException("Salvataggio su Firestore scaduto (25s). Verifica connessione internet e Firebase App Check."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -281,10 +295,16 @@ class WorldRepository(
             if (!mergedWorld.illegibleNotes.isNullOrBlank()) {
                 updates["illegibleNotes"] = mergedWorld.illegibleNotes.take(1000)
             }
-            db.collection("users").document(uid)
-                .collection("worlds").document(worldId)
-                .update(updates).await()
+            Log.d(TAG, "Enriching StudyWorld in Firestore: $path")
+            withTimeout(25_000L) {
+                db.collection("users").document(uid)
+                    .collection("worlds").document(worldId)
+                    .update(updates).await()
+            }
             Result.success(Unit)
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Firestore update timed out for $path", e)
+            Result.failure(IllegalStateException("Aggiornamento su Firestore scaduto (25s). Verifica connessione internet e Firebase App Check."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

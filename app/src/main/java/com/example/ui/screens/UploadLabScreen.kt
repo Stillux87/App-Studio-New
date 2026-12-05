@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +66,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,6 +103,7 @@ fun UploadLabScreen(
     onRemovePage: (String) -> Unit,
     onMovePage: (Int, Int) -> Unit,
     onAnalyze: (Boolean) -> Unit,
+    onCancelAnalysis: () -> Unit = {},
     onResetAnalysis: () -> Unit,
     onInstallRomeDemo: () -> Unit,
     onEnterWorld: () -> Unit,
@@ -106,9 +111,25 @@ fun UploadLabScreen(
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val view = LocalView.current
+    val listState = rememberLazyListState()
     var appendToExisting by remember { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
+
+    val isProcessing = analysisState is AnalysisUiState.Processing
+    DisposableEffect(view, isProcessing) {
+        view.keepScreenOn = isProcessing
+        onDispose {
+            view.keepScreenOn = false
+        }
+    }
+
+    LaunchedEffect(analysisState) {
+        if (analysisState !is AnalysisUiState.Idle) {
+            listState.animateScrollToItem(1)
+        }
+    }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -152,13 +173,14 @@ fun UploadLabScreen(
                 .statusBarsPadding()
         ) {
             GameTopBar(
-                title = "Laboratorio",
-                subtitle = "Trasforma foto e PDF in un Mondo 3D",
+                title = "Carica Materiale",
+                subtitle = "PDF (anche lunghi e pesanti) o foto del libro",
                 accentColor = LuminousCyan,
                 onBack = onBack
             )
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
@@ -287,7 +309,7 @@ fun UploadLabScreen(
                                         Spacer(Modifier.width(12.dp))
                                         Column {
                                             Text(
-                                                text = "Gemini sta costruendo il mondo...",
+                                                text = "Preparazione del percorso di studio...",
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = GoldReward
                                             )
@@ -300,7 +322,7 @@ fun UploadLabScreen(
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     LinearProgressIndicator(
-                                        progress = { ((analysisState.stepIndex + 1) / 3f).coerceIn(0.2f, 0.95f) },
+                                        progress = { ((analysisState.stepIndex + 1) / 6f).coerceIn(0.12f, 0.96f) },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(8.dp)
@@ -308,6 +330,13 @@ fun UploadLabScreen(
                                         color = LuminousCyan,
                                         trackColor = RoyalIndigoSurface
                                     )
+                                    Spacer(Modifier.height(10.dp))
+                                    OutlinedButton(
+                                        onClick = onCancelAnalysis,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Annulla analisi", color = CoralAlert)
+                                    }
                                 }
                             }
                             is AnalysisUiState.Completed -> {
@@ -388,8 +417,9 @@ fun UploadLabScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val totalPages = stagedPages.sumOf { it.pageCount }
                             Text(
-                                text = "Pagine pronte (${stagedPages.size})",
+                                text = "Materiale pronto ($totalPages pag.)",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = StarlightWhite
                             )
@@ -433,7 +463,12 @@ fun UploadLabScreen(
                                         maxLines = 1
                                     )
                                     Text(
-                                        text = if (page.isFromPdf) "Estratta da PDF" else "Immagine",
+                                        text = when {
+                                            page.pdfBytes != null -> "PDF nativo · ${page.pageCount} pagine (${page.pdfBytes.size / 1024} KB)"
+                                            page.pageJpegs.isNotEmpty() -> "PDF ottimizzato · ${page.pageCount} pagine (${page.pageJpegs.sumOf { it.size } / 1024} KB)"
+                                            page.isFromPdf -> "Estratta da PDF"
+                                            else -> "Immagine"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MistBlueText
                                     )

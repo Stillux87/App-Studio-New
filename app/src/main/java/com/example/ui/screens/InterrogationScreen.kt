@@ -116,6 +116,8 @@ fun InterrogationScreen(
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     var draftAnswer by remember { mutableStateOf("") }
+    var liveVoiceMode by remember { mutableStateOf(true) }
+    var wasProfessorSpeaking by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
@@ -123,7 +125,38 @@ fun InterrogationScreen(
     ) { granted ->
         if (granted) {
             onStartVoiceInput { recognized ->
-                draftAnswer = if (draftAnswer.isBlank()) recognized else "$draftAnswer $recognized"
+                val clean = recognized.trim()
+                if (clean.isNotBlank()) {
+                    if (liveVoiceMode) {
+                        draftAnswer = ""
+                        onSendAnswer(clean)
+                    } else {
+                        draftAnswer = if (draftAnswer.isBlank()) clean else "$draftAnswer $clean"
+                    }
+                }
+            }
+        }
+    }
+
+    // Live-style reactivity: when Professor finishes speaking a question, auto-open mic so Riccardo can answer seamlessly!
+    LaunchedEffect(isSpeaking, state.active, state.loading, state.report, liveVoiceMode) {
+        if (isSpeaking) {
+            wasProfessorSpeaking = true
+        } else if (wasProfessorSpeaking && liveVoiceMode && state.active && !state.loading && state.report == null && !isListening) {
+            wasProfessorSpeaking = false
+            kotlinx.coroutines.delay(350L)
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                onStartVoiceInput { recognized ->
+                    val clean = recognized.trim()
+                    if (clean.isNotBlank()) {
+                        draftAnswer = ""
+                        onSendAnswer(clean)
+                    }
+                }
             }
         }
     }

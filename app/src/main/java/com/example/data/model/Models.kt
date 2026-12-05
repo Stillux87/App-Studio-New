@@ -39,19 +39,28 @@ enum class WorldZone(
     ARENA("ARENA", "Arena delle Sfide", "Arena", "Esercizi misti con correzione AI", "#FF9838"),
     FLASHCARD("FLASHCARD", "Sala delle Flashcard", "Flashcard", "Carte 3D a ripetizione intelligente", "#EC4899"),
     LABORATORIO("LABORATORIO", "Laboratorio", "Carica", "Foto, galleria e PDF del libro", "#2D7DFF"),
+    VISIVO("VISIVO", "Studio Visivo", "Visivo", "Pagina per pagina con immagini e parole chiave", "#0284C7"),
+    FONTI("FONTI", "Sfoglia le Fonti", "Fonti", "Sfoglia e ingrandisci le pagine del libro", "#10B981"),
     TORRE("TORRE", "Torre dell'Interrogazione", "Interroga", "Interrogazione orale con il Professore", "#FFC83D"),
     RISULTATI("RISULTATI", "Sala dei Risultati", "Risultati", "Progressi, voto e piano di ripasso", "#22D37A")
 }
 
-enum class ExerciseType(val labelIt: String) {
-    OPEN_ANSWER("Risposta aperta"),
-    EXPLAIN_OWN_WORDS("Spiega con parole tue"),
-    CAUSE_EFFECT("Causa ed effetto"),
-    FILL_BLANK("Completa la frase"),
-    FIND_ERROR("Trova e correggi l'errore"),
-    TRUE_FALSE("Vero o Falso ragionato"),
-    MULTIPLE_CHOICE("Scelta multipla"),
-    SEQUENCE_ORDER("Metti in ordine");
+enum class ExerciseType(val labelIt: String, val shortHintIt: String) {
+    GUIDED_WRITING("Scrivi con parole chiave", "Usa tutte le parole chiave nella tua risposta"),
+    DEFINE_TERM("Definisci il concetto", "Scrivi una definizione chiara e precisa"),
+    EXPLAIN_OWN_WORDS("Spiega con parole tue", "Racconta il concetto come a un compagno"),
+    CAUSE_EFFECT("Causa ed effetto", "Spiega perché succede o cosa provoca"),
+    FIND_ERROR("Trova e correggi l'errore", "Individua lo sbaglio e scrivi la frase giusta"),
+    COMPARE_CONCEPTS("Confronta e collega", "Spiega somiglianze, differenze o legami"),
+    GIVE_EXAMPLE("Fai un esempio concreto", "Applica la regola con un esempio reale"),
+    OPEN_ANSWER("Domanda da verifica", "Rispondi in modo completo come in verifica"),
+    FILL_BLANK("Completa la frase", "Inserisci le parole mancanti"),
+    SEQUENCE_ORDER("Metti in ordine", "Riordina i passaggi dal primo all'ultimo"),
+    TRUE_FALSE("Vero o Falso ragionato", "Scegli Vero o Falso e spiega perché"),
+    MULTIPLE_CHOICE("Scelta multipla", "Scegli la risposta corretta");
+
+    val isWritingOrOral: Boolean
+        get() = this !in setOf(MULTIPLE_CHOICE, SEQUENCE_ORDER)
 
     companion object {
         fun fromRaw(raw: String?): ExerciseType =
@@ -101,7 +110,9 @@ data class StudySection(
     val datesAndFigures: List<String> = emptyList(),
     val causeEffect: List<String> = emptyList(),
     val curiosity: String = "",
-    val summary: String = ""
+    val summary: String = "",
+    val sourcePages: List<Int> = emptyList(),
+    val focusRegion: String = "FULL" // TOP, MIDDLE, BOTTOM, FULL
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "id" to id,
@@ -114,7 +125,9 @@ data class StudySection(
         "datesAndFigures" to datesAndFigures,
         "causeEffect" to causeEffect,
         "curiosity" to curiosity,
-        "summary" to summary
+        "summary" to summary,
+        "sourcePages" to sourcePages,
+        "focusRegion" to focusRegion
     )
 
     companion object {
@@ -129,7 +142,9 @@ data class StudySection(
             datesAndFigures = (map["datesAndFigures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
             causeEffect = (map["causeEffect"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
             curiosity = map["curiosity"] as? String ?: "",
-            summary = map["summary"] as? String ?: ""
+            summary = map["summary"] as? String ?: "",
+            sourcePages = (map["sourcePages"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList(),
+            focusRegion = (map["focusRegion"] as? String)?.ifBlank { "FULL" } ?: "FULL"
         )
     }
 }

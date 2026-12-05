@@ -78,37 +78,65 @@ fun CosmicBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val bookPalette = LocalBookPalette.current
+    val resolvedPrimary = if (primaryGlow == ElectricBlue) bookPalette.primary else primaryGlow
+    val resolvedAccent = if (accentGlow == MysticViolet || accentGlow == LuminousCyan) bookPalette.accent else accentGlow
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MidnightVoid,
-                        DeepNightBlue,
-                        Color(0xFF0A102B)
+                        Color(0xFFFFF8DF), // Sunny cartoon cream top
+                        Color(0xFFEAF6FF), // Playful sky middle
+                        Color(0xFFF3EBFF)  // Soft lavender bottom
                     )
                 )
             )
             .drawBehind {
+                // Soft pastel cartoon glow blobs
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(primaryGlow.copy(alpha = 0.24f), Color.Transparent),
-                        center = Offset(size.width * 0.15f, size.height * 0.12f),
-                        radius = size.width * 0.7f
+                        colors = listOf(Color(0xFFFFE066).copy(alpha = 0.34f), Color.Transparent),
+                        center = Offset(size.width * 0.88f, size.height * 0.08f),
+                        radius = size.width * 0.58f
                     ),
-                    radius = size.width * 0.7f,
-                    center = Offset(size.width * 0.15f, size.height * 0.12f)
+                    radius = size.width * 0.58f,
+                    center = Offset(size.width * 0.88f, size.height * 0.08f)
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accentGlow.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.72f),
+                        colors = listOf(resolvedPrimary.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.12f, size.height * 0.18f),
                         radius = size.width * 0.65f
                     ),
                     radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.88f, size.height * 0.72f)
+                    center = Offset(size.width * 0.12f, size.height * 0.18f)
                 )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(resolvedAccent.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(size.width * 0.85f, size.height * 0.78f),
+                        radius = size.width * 0.68f
+                    ),
+                    radius = size.width * 0.68f,
+                    center = Offset(size.width * 0.85f, size.height * 0.78f)
+                )
+                // Playful cartoon clouds & floating comic confetti dots
+                val cloudWhite = Color.White.copy(alpha = 0.65f)
+                drawCircle(cloudWhite, radius = 34.dp.toPx(), center = Offset(size.width * 0.14f, size.height * 0.12f))
+                drawCircle(cloudWhite, radius = 26.dp.toPx(), center = Offset(size.width * 0.21f, size.height * 0.125f))
+                drawCircle(cloudWhite, radius = 24.dp.toPx(), center = Offset(size.width * 0.08f, size.height * 0.128f))
+
+                drawCircle(cloudWhite, radius = 30.dp.toPx(), center = Offset(size.width * 0.82f, size.height * 0.26f))
+                drawCircle(cloudWhite, radius = 22.dp.toPx(), center = Offset(size.width * 0.88f, size.height * 0.265f))
+
+                // Subtle floating cartoon bubbles/dots
+                drawCircle(Color(0xFFFFD43B).copy(alpha = 0.35f), radius = 8.dp.toPx(), center = Offset(size.width * 0.72f, size.height * 0.14f))
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.28f), radius = 10.dp.toPx(), center = Offset(size.width * 0.10f, size.height * 0.54f))
+                drawCircle(Color(0xFFA78BFA).copy(alpha = 0.28f), radius = 9.dp.toPx(), center = Offset(size.width * 0.90f, size.height * 0.62f))
+                drawCircle(Color(0xFF34D399).copy(alpha = 0.28f), radius = 7.dp.toPx(), center = Offset(size.width * 0.24f, size.height * 0.86f))
             }
     ) {
         content()
@@ -120,21 +148,32 @@ fun GameGlassPanel(
     modifier: Modifier = Modifier,
     accentBorder: Color = SubtleOutline,
     containerColor: Color = GlassPanelSurface,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 24.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        border = BorderStroke(1.2.dp, accentBorder),
-        tonalElevation = 6.dp
+    // Chunky 3D cartoon/comic card with solid bottom extrusion lip + bold rounded border!
+    val comicLipColor = accentBorder.copy(alpha = 0.55f)
+    Box(
+        modifier = modifier
+            .background(
+                color = comicLipColor,
+                shape = RoundedCornerShape(cornerRadius)
+            )
+            .padding(bottom = 5.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content
-        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(cornerRadius),
+            color = containerColor,
+            border = BorderStroke(2.5.dp, accentBorder),
+            shadowElevation = 2.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(contentPadding),
+                content = content
+            )
+        }
     }
 }
 
@@ -149,59 +188,72 @@ fun GlowActionButton(
     endColor: Color = MysticViolet,
     testTagName: String? = null
 ) {
+    val bookPalette = LocalBookPalette.current
+    val resolvedStart = if (startColor == ElectricBlue) bookPalette.primary else startColor
+    val resolvedEnd = if (endColor == MysticViolet) bookPalette.accent else endColor
     val btnModifier = modifier
-        .height(52.dp)
+        .height(58.dp)
         .let { if (testTagName != null) it.testTag(testTagName) else it }
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = btnModifier,
-        shape = RoundedCornerShape(18.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            disabledContainerColor = RoyalIndigoSurface
-        )
+    // Chunky 3D cartoon push-button with dark bottom bevel lip & top glossy shine!
+    Box(
+        modifier = btnModifier
+            .background(
+                color = if (enabled) Color(0xFF172554).copy(alpha = 0.35f) else SubtleOutline,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .padding(bottom = 4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = if (enabled) {
-                        Brush.horizontalGradient(listOf(startColor, endColor))
-                    } else {
-                        Brush.horizontalGradient(listOf(RoyalIndigoSurface, RoyalIndigoSurface))
-                    },
-                    shape = RoundedCornerShape(18.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    color = if (enabled) Color.White.copy(alpha = 0.28f) else SubtleOutline,
-                    shape = RoundedCornerShape(18.dp)
-                )
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.Center
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxSize(),
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Transparent,
+                disabledContainerColor = RoyalIndigoSurface
+            )
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = StarlightWhite,
-                        modifier = Modifier.size(20.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = if (enabled) {
+                            Brush.horizontalGradient(listOf(resolvedStart, resolvedEnd))
+                        } else {
+                            Brush.horizontalGradient(listOf(RoyalIndigoSurface, RoyalIndigoSurface))
+                        },
+                        shape = RoundedCornerShape(20.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    .border(
+                        width = 2.2.dp,
+                        color = if (enabled) Color.White.copy(alpha = 0.55f) else SubtleOutline,
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (enabled) Color.White else MistBlueText,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (enabled) Color.White else MistBlueText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = StarlightWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }
@@ -221,20 +273,28 @@ fun GameTopBar(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = onBack,
+        Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(50.dp)
                 .clip(CircleShape)
-                .background(RoyalIndigoSurface.copy(alpha = 0.85f))
-                .border(1.dp, SubtleOutline, CircleShape)
-                .testTag("top_bar_back_button")
+                .background(accentColor.copy(alpha = 0.35f))
+                .padding(bottom = 3.dp)
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Torna al mondo",
-                tint = StarlightWhite
-            )
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(2.2.dp, accentColor, CircleShape)
+                    .testTag("top_bar_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Torna al mondo",
+                    tint = StarlightWhite
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

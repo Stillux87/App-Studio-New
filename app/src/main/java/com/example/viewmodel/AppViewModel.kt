@@ -6,13 +6,22 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.GeminiProfessorService
+import com.example.data.ai.HandwrittenTestReport
+import com.example.data.media.LocalConceptMapStore
+import com.example.data.media.LocalQuizStore
 import com.example.data.media.MaterialMediaLoader
+import com.example.data.media.PrintableTestGenerator
 import com.example.data.media.ProfessorVoiceController
+import com.example.data.media.SourcePageStore
 import com.example.data.media.StagedPage
+import com.example.data.media.VisualStudyStore
 import com.example.data.media.VoiceEngineStatus
 import com.example.data.model.ActivityAttempt
 import com.example.data.model.ChatMessage
+import com.example.data.model.ConceptEdge
+import com.example.data.model.ConceptNode
 import com.example.data.model.DemoWorlds
+import com.example.data.model.ExerciseType
 import com.example.data.model.InterrogationMessage
 import com.example.data.model.InterrogationReport
 import com.example.data.model.PedagogicalEvaluation
@@ -82,7 +91,15 @@ data class ArenaUiState(
     val error: String? = null
 )
 
+data class HandwrittenTestUiState(
+    val generatingPdf: Boolean = false,
+    val gradingPhotos: Boolean = false,
+    val report: HandwrittenTestReport? = null,
+    val error: String? = null
+)
+
 class AppViewModel(
+    private val appContext: Context,
     private val repository: WorldRepository,
     private val geminiService: GeminiProfessorService,
     private val voiceController: ProfessorVoiceController,
@@ -162,6 +179,64 @@ class AppViewModel(
     private val _analysisState = MutableStateFlow<AnalysisUiState>(AnalysisUiState.Idle)
     val analysisState: StateFlow<AnalysisUiState> = _analysisState.asStateFlow()
 
+    private val _generatingExtra = MutableStateFlow(false)
+    val generatingExtra: StateFlow<Boolean> = _generatingExtra.asStateFlow()
+
+    private val _worldCoverVersion = MutableStateFlow(0)
+    val worldCoverVersion: StateFlow<Int> = _worldCoverVersion.asStateFlow()
+
+    private val _visualStudyBusyPage = MutableStateFlow<Int?>(null)
+    val visualStudyBusyPage: StateFlow<Int?> = _visualStudyBusyPage.asStateFlow()
+
+    private val _visualStudyVersion = MutableStateFlow(0)
+    val visualStudyVersion: StateFlow<Int> = _visualStudyVersion.asStateFlow()
+
+    private val _localDeepMap = MutableStateFlow<Pair<List<ConceptNode>, List<ConceptEdge>>?>(null)
+
+    val combinedConceptMap: StateFlow<Pair<List<ConceptNode>, List<ConceptEdge>>> = combine(
+        activeWorld,
+        _localDeepMap
+    ) { world, localMap ->
+        if (world == null) emptyList<ConceptNode>() to emptyList<ConceptEdge>()
+        else if (localMap != null && localMap.first.size >= world.conceptNodes.size) localMap
+        else world.conceptNodes to world.conceptEdges
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = emptyList<ConceptNode>() to emptyList<ConceptEdge>()
+    )
+
+    private val coverGenerationInFlight = mutableSetOf<String>()
+
+    private val _localQuizBanks = MutableStateFlow<Map<ExerciseType, List<com.example.data.model.ExerciseItem>>>(emptyMap())
+
+    val combinedExercises: StateFlow<List<com.example.data.model.ExerciseItem>> = combine(
+        activeWorld,
+        _localQuizBanks
+    ) { world, localBanks ->
+        if (world == null) emptyList()
+        else {
+            val result = mutableListOf<com.example.data.model.ExerciseItem>()
+            for (type in ExerciseType.entries) {
+                val localForType = localBanks[type].orEmpty()
+                val remoteForType = world.exercises.filter { it.type == type }
+                result += if (localForType.size >= remoteForType.size && localForType.isNotEmpty()) {
+                    localForType
+                } else {
+                    remoteForType
+                }
+            }
+            result
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = emptyList()
+    )
+
+    private val _handwrittenTestState = MutableStateFlow(HandwrittenTestUiState())
+    val handwrittenTestState: StateFlow<HandwrittenTestUiState> = _handwrittenTestState.asStateFlow()
+
     // Biblioteca Interactive Helpers
     private val _altExplanation = MutableStateFlow(AlternativeExplanationState())
     val altExplanation: StateFlow<AlternativeExplanationState> = _altExplanation.asStateFlow()
@@ -205,10 +280,43 @@ class AppViewModel(
 
     private var checkUpTimerJob: Job? = null
     private var studyMinutesJob: Job? = null
+    private var analysisJob: Job? = null
 
     init {
         viewModelScope.launch {
             repository.ensureProfileExists(currentUserId)
+        }
+        viewModelScope.launch {
+            activeWorld.collect { world ->
+                _localQuizBanks.value = if (world != null) {
+                    LocalQuizStore.loadAllLocalExercises(appContext, world.id)
+                } else {
+                    emptyMap()
+                }
+                _localDeepMap.value = if (world != null) {
+                    LocalConceptMapStore.loadMap(appContext, world.id)
+                } else {
+                    null
+                }
+                if (world != null && !SourcePageStore.hasWorldCoverImage(appContext, world.id) && coverGenerationInFlight.add(world.id)) {
+                    launch {
+                        try {
+                            val bytes = geminiService.generateTopicCoverImage(
+                                title = world.title,
+                                subject = world.subject,
+                                summary = world.summary.ifBlank { world.sections.joinToString(". ") { it.title } }
+                            )
+                            if (bytes != null) {
+                                SourcePageStore.saveWorldCoverImage(appContext, world.id, bytes)
+                                _worldCoverVersion.value = _worldCoverVersion.value + 1
+                            }
+                        } catch (_: Exception) {
+                        } finally {
+                            coverGenerationInFlight.remove(world.id)
+                        }
+                    }
+                }
+            }
         }
         startSessionTrackers()
     }
@@ -316,7 +424,7 @@ class AppViewModel(
             if (loaded.isEmpty()) {
                 _bannerMessage.value = "Impossibile leggere le immagini selezionate."
             } else {
-                _stagedPages.value = (_stagedPages.value + loaded).take(12)
+                _stagedPages.value = (_stagedPages.value + loaded).take(30)
             }
         }
     }
@@ -330,8 +438,9 @@ class AppViewModel(
             if (loaded.isEmpty()) {
                 _bannerMessage.value = "PDF non leggibile o protetto da password. Prova con un altro file o scatta una foto!"
             } else {
-                _stagedPages.value = (_stagedPages.value + loaded).take(12)
-                _bannerMessage.value = "Caricate ${loaded.size} pagine dal PDF!"
+                _stagedPages.value = (_stagedPages.value + loaded).take(30)
+                val totalPages = loaded.sumOf { it.pageCount }
+                _bannerMessage.value = "Caricato PDF completo ($totalPages pagine)!"
             }
         }
     }
@@ -353,32 +462,136 @@ class AppViewModel(
         _analysisState.value = AnalysisUiState.Idle
     }
 
+    fun cancelAnalysis() {
+        analysisJob?.cancel()
+        analysisJob = null
+        _analysisState.value = AnalysisUiState.Idle
+    }
+
     fun analyzeStagedMaterial(appendToActiveWorld: Boolean) {
+        if (analysisJob?.isActive == true) return
         val pages = _stagedPages.value
         if (pages.isEmpty()) {
             _analysisState.value = AnalysisUiState.Error("Carica almeno una foto o una pagina PDF prima di iniziare.")
             return
         }
         val targetWorld = if (appendToActiveWorld) activeWorld.value else null
-        viewModelScope.launch {
+        analysisJob = viewModelScope.launch {
             try {
-                _analysisState.value = AnalysisUiState.Processing(0, "Lettura delle ${pages.size} pagine con Gemini...")
-                delay(400)
-                _analysisState.value = AnalysisUiState.Processing(1, "Estrazione concetti, date, definizioni e relazioni...")
+                val totalPages = pages.sumOf { it.pageCount }
+                val existingPageCount = if (targetWorld != null) {
+                    SourcePageStore.getPageFiles(appContext, targetWorld.id).size
+                        .coerceAtLeast(targetWorld.sourcePageCount)
+                } else 0
+                Log.d(TAG, "Starting analyzeStagedMaterial with ${pages.size} items / $totalPages pages (append=$appendToActiveWorld, existingPages=$existingPageCount)")
+                _analysisState.value = AnalysisUiState.Processing(0, "Preparazione e invio di $totalPages pagine a Gemini...")
                 val generated = geminiService.analyzeMaterialToWorld(
                     userId = currentUserId,
-                    pages = pages.map { it.bitmap },
-                    existingWorld = targetWorld
+                    stagedItems = pages,
+                    existingWorld = targetWorld,
+                    existingPageCount = existingPageCount,
+                    onProgress = { stepIdx, statusMsg ->
+                        _analysisState.value = AnalysisUiState.Processing(stepIdx, statusMsg)
+                    }
                 )
-                _analysisState.value = AnalysisUiState.Processing(2, "Trasformazione del Mondo 3D e creazione mappa e sfide...")
+                _analysisState.value = AnalysisUiState.Processing(5, "Salvataggio pagine e ritaglio immagini Studio Visivo...")
 
                 val worldId = if (targetWorld != null) {
-                    val res = repository.enrichStudyWorld(currentUserId, targetWorld.id, generated)
-                    res.getOrThrow()
-                    targetWorld.id
+                    // Create a fresh unified world doc so the NEW dynamic combined title is persisted
+                    // cleanly within live Firestore rules, carry over old source pages & visual crops!
+                    val newId = repository.createStudyWorld(currentUserId, generated).getOrThrow()
+                    SourcePageStore.copyPagesToNewWorld(appContext, targetWorld.id, newId)
+                    VisualStudyStore.copyToNewWorld(appContext, targetWorld.id, newId)
+                    SourcePageStore.saveStagedPagesForWorld(
+                        context = appContext,
+                        worldId = newId,
+                        stagedItems = pages,
+                        append = true
+                    )
+                    repository.deleteStudyWorld(currentUserId, targetWorld.id)
+                    SourcePageStore.deletePagesForWorld(appContext, targetWorld.id)
+                    VisualStudyStore.deleteForWorld(appContext, targetWorld.id)
+                    LocalConceptMapStore.deleteForWorld(appContext, targetWorld.id)
+                    LocalQuizStore.deleteForWorld(appContext, targetWorld.id)
+                    newId
                 } else {
-                    val res = repository.createStudyWorld(currentUserId, generated)
-                    res.getOrThrow()
+                    val newId = repository.createStudyWorld(currentUserId, generated).getOrThrow()
+                    SourcePageStore.saveStagedPagesForWorld(
+                        context = appContext,
+                        worldId = newId,
+                        stagedItems = pages,
+                        append = false
+                    )
+                    newId
+                }
+
+                // Pre-crop & build interactive Studio Visivo during world creation (so opening Studio Visivo is instant!)
+                val allSavedFiles = SourcePageStore.getPageFiles(appContext, worldId)
+                val newPageStartIdx = existingPageCount.coerceIn(0, allSavedFiles.size)
+                val pagesToPreCrop = (newPageStartIdx until allSavedFiles.size).take(12)
+                for ((doneCount, pageIdx) in pagesToPreCrop.withIndex()) {
+                    val pageNum1Based = pageIdx + 1
+                    _analysisState.value = AnalysisUiState.Processing(
+                        5,
+                        "Ritaglio immagine Studio Visivo (${doneCount + 1}/${pagesToPreCrop.size})..."
+                    )
+                    try {
+                        val file = allSavedFiles[pageIdx]
+                        val fullBmp = SourcePageStore.loadRegionBitmap(file, region = "FULL", maxSampleWidth = 1024)
+                        if (fullBmp != null) {
+                            val matchedSecs = generated.sections.filter { it.sourcePages.contains(pageNum1Based) }
+                                .ifEmpty {
+                                    if (generated.sections.isNotEmpty()) {
+                                        val est = (((pageIdx.toFloat() / allSavedFiles.size.coerceAtLeast(1)) * generated.sections.size).toInt())
+                                            .coerceIn(0, generated.sections.lastIndex)
+                                        listOf(generated.sections[est])
+                                    } else emptyList()
+                                }
+                            val digest = matchedSecs.joinToString("\n\n") { sec ->
+                                "${sec.title}: ${sec.summary.ifBlank { sec.explanation.take(400) }} | Parole chiave: ${sec.keywords.joinToString(", ")}"
+                            }
+                            val analysis = geminiService.analyzePageForVisualStudy(
+                                pageBitmap = fullBmp,
+                                pageNumber = pageNum1Based,
+                                worldTitle = generated.title,
+                                subject = generated.subject,
+                                matchedSectionDigest = digest
+                            )
+                            SourcePageStore.saveVisualCrop(
+                                context = appContext,
+                                worldId = worldId,
+                                pageNumber1Based = pageNum1Based,
+                                sourceBitmap = fullBmp,
+                                leftFrac = analysis.cropLeftFrac,
+                                topFrac = analysis.cropTopFrac,
+                                rightFrac = analysis.cropRightFrac,
+                                bottomFrac = analysis.cropBottomFrac
+                            )
+                            VisualStudyStore.saveAnalysis(appContext, worldId, analysis)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Pre-crop skipped for page $pageNum1Based: ${e.message}")
+                    }
+                }
+                _visualStudyVersion.value = _visualStudyVersion.value + 1
+
+                // Force-regenerate a brand-new AI cover illustration reflecting all current sources
+                SourcePageStore.deleteWorldCoverImage(appContext, worldId)
+                viewModelScope.launch {
+                    try {
+                        val coverBytes = geminiService.generateTopicCoverImage(
+                            title = generated.title,
+                            subject = generated.subject,
+                            summary = generated.summary
+                        )
+                        if (coverBytes != null) {
+                            SourcePageStore.saveWorldCoverImage(appContext, worldId, coverBytes)
+                            _worldCoverVersion.value = _worldCoverVersion.value + 1
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
 
                 // Schedule initial adaptive review step
@@ -506,9 +719,371 @@ class AppViewModel(
         _arenaState.value = _arenaState.value.copy(evaluation = null, error = null)
     }
 
+    fun dismissHandwrittenTestReport() {
+        _handwrittenTestState.value = HandwrittenTestUiState()
+    }
+
+    fun generatePrintableTestPdf(context: Context) {
+        val world = activeWorld.value ?: return
+        if (_handwrittenTestState.value.generatingPdf) return
+        viewModelScope.launch {
+            _handwrittenTestState.value = _handwrittenTestState.value.copy(generatingPdf = true, error = null)
+            try {
+                // Generate fresh, elementary-school level (9yo) questions balanced across ALL paragraphs from page 1 to last!
+                val aiElementaryQuestions = try {
+                    geminiService.generateElementaryPrintableTest(world)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+
+                val finalQuestions = if (aiElementaryQuestions.size >= 4) {
+                    aiElementaryQuestions
+                } else {
+                    // Offline balanced round-robin fallback across ALL paragraphs
+                    val allPool = combinedExercises.value.ifEmpty { world.exercises }
+                    val balanced = mutableListOf<com.example.data.model.ExerciseItem>()
+                    val usedIds = mutableSetOf<String>()
+                    for (sec in world.sections) {
+                        val match = allPool.firstOrNull { ex ->
+                            ex.id !in usedIds && (
+                                ex.topicTag.equals(sec.title, ignoreCase = true) ||
+                                    ex.topicTag.contains(sec.title.take(16), ignoreCase = true) ||
+                                    sec.title.contains(ex.topicTag.take(16), ignoreCase = true)
+                                )
+                        }
+                        if (match != null) {
+                            balanced += match
+                            usedIds += match.id
+                        }
+                    }
+                    balanced.ifEmpty { allPool.take(8) }
+                }
+
+                val pdfFile = PrintableTestGenerator.generatePrintableTestPdf(
+                    context = context,
+                    world = world,
+                    studentName = profile.value.explorerName.ifBlank { "Riccardo" },
+                    questions = finalQuestions
+                )
+                PrintableTestGenerator.shareOrPrintPdf(context, pdfFile, world.title)
+                _bannerMessage.value = "Verifica PDF pronta per la stampa (${finalQuestions.size} domande)!"
+                _handwrittenTestState.value = _handwrittenTestState.value.copy(generatingPdf = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _handwrittenTestState.value = _handwrittenTestState.value.copy(
+                    generatingPdf = false,
+                    error = e.localizedMessage ?: "Impossibile generare il PDF della verifica."
+                )
+            }
+        }
+    }
+
+    fun gradeHandwrittenTestPhotos(context: Context, uris: List<Uri>) {
+        val world = activeWorld.value ?: return
+        if (uris.isEmpty() || _handwrittenTestState.value.gradingPhotos) return
+        viewModelScope.launch {
+            _handwrittenTestState.value = HandwrittenTestUiState(gradingPhotos = true)
+            try {
+                val bitmaps = uris.mapIndexedNotNull { idx, uri ->
+                    MaterialMediaLoader.loadImageUri(context, uri, "Verifica_${idx + 1}")?.bitmap
+                }
+                if (bitmaps.isEmpty()) {
+                    _handwrittenTestState.value = HandwrittenTestUiState(error = "Impossibile leggere le foto della verifica.")
+                    return@launch
+                }
+                val report = geminiService.evaluateHandwrittenTest(world, bitmaps)
+                report.topicsToReview.take(3).forEach { topic ->
+                    scheduleAdaptiveReview(
+                        worldId = world.id,
+                        worldTitle = world.title,
+                        topicTitle = topic,
+                        activity = "BIBLIOTECA",
+                        daysFromNow = 0,
+                        intervalLabel = "Da ripassare dopo la verifica",
+                        difficultyWeight = 5
+                    )
+                }
+                repository.recordAttempt(
+                    userId = currentUserId,
+                    attempt = ActivityAttempt(
+                        userId = currentUserId,
+                        worldId = world.id,
+                        worldTitle = world.title,
+                        activityType = "EXERCISE",
+                        questionText = "Verifica scritta cartacea: ${world.title}",
+                        studentAnswer = "Verifica fotografata (${bitmaps.size} pag.)",
+                        outcome = if (report.gradeTen >= 8) "CORRECT" else if (report.gradeTen >= 6) "PARTIAL" else "NEEDS_RETRY",
+                        gradeTen = report.gradeTen,
+                        comprehensionScore = (report.gradeTen / 2).coerceIn(1, 5),
+                        correctnessScore = (report.gradeTen / 2).coerceIn(1, 5),
+                        completenessScore = (report.gradeTen / 2).coerceIn(1, 5),
+                        precisionScore = (report.gradeTen / 2).coerceIn(1, 5),
+                        expressionScore = (report.gradeTen / 2).coerceIn(1, 5),
+                        feedback = report.overallComment,
+                        modelAnswer = report.questionCorrections.joinToString("\n").take(1900),
+                        weakTopic = report.topicsToReview.firstOrNull(),
+                        xpEarned = 50 + report.gradeTen * 5
+                    )
+                )
+                awardXpAndBadge(50 + report.gradeTen * 5, "brave_challenger")
+                _handwrittenTestState.value = HandwrittenTestUiState(report = report)
+                if (profile.value.voiceEnabled) {
+                    voiceController.speak("Ho corretto la verifica! Voto ${report.gradeTen} su 10. ${report.overallComment}")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _handwrittenTestState.value = HandwrittenTestUiState(
+                    error = e.localizedMessage ?: "Errore nella correzione della verifica."
+                )
+            }
+        }
+    }
+
+    fun analyzeVisualStudyPage(
+        context: Context,
+        pageIndex0Based: Int,
+        forceRecreateImage: Boolean = false
+    ) {
+        val world = activeWorld.value ?: return
+        val pageNum1Based = pageIndex0Based + 1
+        if (_visualStudyBusyPage.value == pageNum1Based) return
+        viewModelScope.launch {
+            _visualStudyBusyPage.value = pageNum1Based
+            try {
+                val pageFiles = SourcePageStore.getPageFiles(context, world.id)
+                val file = pageFiles.getOrNull(pageIndex0Based) ?: return@launch
+                val fullBmp = SourcePageStore.loadRegionBitmap(file, region = "FULL", maxSampleWidth = 1280)
+                    ?: return@launch
+
+                val matchedSections = world.sections.filter { it.sourcePages.contains(pageNum1Based) }
+                    .ifEmpty {
+                        if (world.sections.isNotEmpty()) {
+                            val estIdx = (((pageIndex0Based.toFloat() / pageFiles.size.coerceAtLeast(1)) * world.sections.size).toInt())
+                                .coerceIn(0, world.sections.lastIndex)
+                            listOf(world.sections[estIdx])
+                        } else emptyList()
+                    }
+
+                val digest = matchedSections.joinToString("\n\n") { sec ->
+                    buildString {
+                        appendLine("PARAGRAFO: ${sec.title}")
+                        if (sec.summary.isNotBlank()) appendLine("Sintesi: ${sec.summary}")
+                        if (sec.explanation.isNotBlank()) appendLine("Spiegazione: ${sec.explanation.take(600)}")
+                        if (sec.keywords.isNotEmpty()) appendLine("Parole chiave: ${sec.keywords.joinToString(", ")}")
+                        if (sec.definitions.isNotEmpty()) appendLine("Definizioni: ${sec.definitions.joinToString(" | ")}")
+                    }
+                }
+
+                var analysis = geminiService.analyzePageForVisualStudy(
+                    pageBitmap = fullBmp,
+                    pageNumber = pageNum1Based,
+                    worldTitle = world.title,
+                    subject = world.subject,
+                    matchedSectionDigest = digest
+                )
+
+                val shouldRecreate = forceRecreateImage || !analysis.hasIllustration
+                var recreatedOk = false
+                if (shouldRecreate) {
+                    val imgBytes = geminiService.recreateVisualStudyIllustration(
+                        title = analysis.illustrationTitle,
+                        subject = world.subject,
+                        recreatePrompt = analysis.recreatePrompt
+                    )
+                    if (imgBytes != null) {
+                        SourcePageStore.saveVisualCropBytes(context, world.id, pageNum1Based, imgBytes)
+                        recreatedOk = true
+                        // Evenly position hotspots across the recreated illustration so every pin is easy to tap
+                        val spreadPositions = listOf(
+                            0.24f to 0.30f,
+                            0.74f to 0.28f,
+                            0.50f to 0.52f,
+                            0.26f to 0.74f,
+                            0.74f to 0.72f
+                        )
+                        val spreadHotspots = analysis.hotspots.mapIndexed { idx, hs ->
+                            val (nx, ny) = spreadPositions[idx % spreadPositions.size]
+                            hs.copy(xFrac = nx, yFrac = ny)
+                        }
+                        analysis = analysis.copy(isRecreatedByAi = true, hotspots = spreadHotspots)
+                    }
+                }
+
+                if (!recreatedOk) {
+                    SourcePageStore.saveVisualCrop(
+                        context = context,
+                        worldId = world.id,
+                        pageNumber1Based = pageNum1Based,
+                        sourceBitmap = fullBmp,
+                        leftFrac = analysis.cropLeftFrac,
+                        topFrac = analysis.cropTopFrac,
+                        rightFrac = analysis.cropRightFrac,
+                        bottomFrac = analysis.cropBottomFrac
+                    )
+                    analysis = analysis.copy(isRecreatedByAi = false)
+                }
+
+                VisualStudyStore.saveAnalysis(context, world.id, analysis)
+                _visualStudyVersion.value = _visualStudyVersion.value + 1
+                _bannerMessage.value = if (recreatedOk) {
+                    "Immagine ricreata dall'AI con ${analysis.hotspots.size} punti interattivi!"
+                } else {
+                    "Immagine ritagliata dall'AI con ${analysis.hotspots.size} punti cliccabili!"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Visual study AI analysis failed on page $pageNum1Based: ${e.message}")
+                _bannerMessage.value = e.localizedMessage ?: "Impossibile analizzare l'immagine con AI."
+            } finally {
+                if (_visualStudyBusyPage.value == pageNum1Based) {
+                    _visualStudyBusyPage.value = null
+                }
+            }
+        }
+    }
+
+    fun deepenConceptMap() {
+        val world = activeWorld.value ?: return
+        if (_generatingExtra.value || world.sections.isEmpty()) return
+        viewModelScope.launch {
+            _generatingExtra.value = true
+            try {
+                val (nodes, edges) = geminiService.generateDeeperConceptMap(world)
+                if (nodes.isNotEmpty()) {
+                    // Save FULL 4-level deep tree locally (no 40-node Firestore cap!)
+                    LocalConceptMapStore.saveMap(appContext, world.id, nodes, edges)
+                    _localDeepMap.value = nodes to edges
+                    // Also sync top 40 nodes / 60 edges to Firestore for cross-device backup
+                    val merged = world.copy(
+                        conceptNodes = nodes.take(40),
+                        conceptEdges = edges.take(60)
+                    )
+                    runCatching { repository.enrichStudyWorld(currentUserId, world.id, merged) }
+                    _bannerMessage.value = "Albero concettuale approfondito a 4 livelli (${nodes.size} nodi)!"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _bannerMessage.value = e.localizedMessage ?: "Impossibile approfondire la mappa."
+            } finally {
+                _generatingExtra.value = false
+            }
+        }
+    }
+
+    fun generateMoreFlashcards(focusTopic: String? = null) {
+        val world = activeWorld.value ?: return
+        if (_generatingExtra.value) return
+        viewModelScope.launch {
+            _generatingExtra.value = true
+            try {
+                val added = geminiService.generateMoreFlashcards(world, focusTopic)
+                if (added.isNotEmpty()) {
+                    val merged = world.copy(flashcards = (world.flashcards + added).take(40))
+                    repository.enrichStudyWorld(currentUserId, world.id, merged).getOrThrow()
+                    _bannerMessage.value = "Aggiunte ${added.size} nuove flashcard!"
+                } else {
+                    _bannerMessage.value = "Nessuna nuova flashcard generata."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _bannerMessage.value = e.localizedMessage ?: "Errore nella generazione di nuove flashcard."
+            } finally {
+                _generatingExtra.value = false
+            }
+        }
+    }
+
+    fun ensureCategoryCovered(type: ExerciseType) {
+        val world = activeWorld.value ?: return
+        if (world.sections.isEmpty() || _generatingExtra.value) return
+        val existingForType = combinedExercises.value.filter { it.type == type }
+        val minRequired = world.sections.size.coerceAtLeast(1)
+        if (existingForType.size >= minRequired) return
+
+        viewModelScope.launch {
+            _generatingExtra.value = true
+            try {
+                val completeSet = geminiService.generateCompleteCategoryExercises(
+                    world = world,
+                    type = type,
+                    avoidPrompts = emptyList()
+                )
+                if (completeSet.isNotEmpty()) {
+                    LocalQuizStore.saveCategoryExercises(appContext, world.id, type, completeSet)
+                    val updated = _localQuizBanks.value.toMutableMap()
+                    updated[type] = completeSet
+                    _localQuizBanks.value = updated
+                    _bannerMessage.value = "Pronti ${completeSet.size} quiz «${type.labelIt}» su tutti i ${world.sections.size} paragrafi!"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _bannerMessage.value = e.localizedMessage ?: "Errore nella preparazione dei quiz per ${type.labelIt}."
+            } finally {
+                _generatingExtra.value = false
+            }
+        }
+    }
+
+    fun generateMoreExercises(
+        focusTopic: String? = null,
+        preferredType: ExerciseType? = null,
+        replaceType: Boolean = false
+    ) {
+        val world = activeWorld.value ?: return
+        if (_generatingExtra.value) return
+        viewModelScope.launch {
+            _generatingExtra.value = true
+            try {
+                if (preferredType != null) {
+                    val existing = combinedExercises.value.filter { it.type == preferredType }
+                    val generated = geminiService.generateCompleteCategoryExercises(
+                        world = world,
+                        type = preferredType,
+                        avoidPrompts = existing.map { it.prompt }
+                    )
+                    if (generated.isNotEmpty()) {
+                        val finalForType = if (replaceType) generated else (existing + generated)
+                        LocalQuizStore.saveCategoryExercises(appContext, world.id, preferredType, finalForType)
+                        val updated = _localQuizBanks.value.toMutableMap()
+                        updated[preferredType] = finalForType
+                        _localQuizBanks.value = updated
+                        _arenaState.value = ArenaUiState(currentIndex = 0)
+                        _bannerMessage.value = "Rigenerati ${generated.size} quiz «${preferredType.labelIt}» (1 per ogni paragrafo)!"
+                    } else {
+                        _bannerMessage.value = "Nessun nuovo quiz generato."
+                    }
+                } else {
+                    val added = geminiService.generateMoreExercises(world, focusTopic, null)
+                    if (added.isNotEmpty()) {
+                        val baseList = if (replaceType) emptyList() else world.exercises
+                        val combined = (baseList + added).take(35)
+                        val merged = world.copy(exercises = combined)
+                        repository.enrichStudyWorld(currentUserId, world.id, merged).getOrThrow()
+                        _arenaState.value = ArenaUiState(currentIndex = 0)
+                        _bannerMessage.value = "Generati ${added.size} nuovi quiz misti su tutti gli argomenti!"
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _bannerMessage.value = e.localizedMessage ?: "Errore nella generazione di nuovi quiz."
+            } finally {
+                _generatingExtra.value = false
+            }
+        }
+    }
+
     fun submitExerciseAnswer(studentAnswer: String) {
         val world = activeWorld.value ?: return
-        val exercises = world.exercises
+        val exercises = combinedExercises.value.ifEmpty { world.exercises }
         val idx = _arenaState.value.currentIndex.coerceIn(0, (exercises.size - 1).coerceAtLeast(0))
         val exercise = exercises.getOrNull(idx) ?: return
         if (studentAnswer.isBlank()) {
@@ -517,16 +1092,35 @@ class AppViewModel(
         }
 
         val wasRetrying = _arenaState.value.evaluation != null
+        val isFixedAnswerQuiz = exercise.type in setOf(
+            ExerciseType.MULTIPLE_CHOICE,
+            ExerciseType.TRUE_FALSE,
+            ExerciseType.SEQUENCE_ORDER
+        )
+
         viewModelScope.launch {
-            _arenaState.value = _arenaState.value.copy(evaluating = true, error = null)
+            if (!isFixedAnswerQuiz) {
+                _arenaState.value = _arenaState.value.copy(evaluating = true, error = null)
+            } else {
+                _arenaState.value = _arenaState.value.copy(error = null)
+            }
             try {
-                val eval = geminiService.evaluateAnswer(
-                    worldTitle = world.title,
-                    question = exercise.prompt,
-                    expectedAnswer = exercise.expectedAnswer,
-                    studentAnswer = studentAnswer,
-                    difficultyLevel = exercise.difficultyLevel
-                )
+                val eval = if (isFixedAnswerQuiz) {
+                    evaluateFixedAnswerLocally(exercise, studentAnswer)
+                } else {
+                    geminiService.evaluateAnswer(
+                        worldTitle = world.title,
+                        question = exercise.prompt,
+                        expectedAnswer = exercise.expectedAnswer,
+                        studentAnswer = studentAnswer,
+                        difficultyLevel = exercise.difficultyLevel,
+                        exerciseType = exercise.type,
+                        requiredKeywords = if (exercise.type == ExerciseType.GUIDED_WRITING) exercise.options else emptyList()
+                    )
+                }
+                // Show evaluation IMMEDIATELY on UI (instant 0ms for fixed-answer quizzes!)
+                _arenaState.value = _arenaState.value.copy(evaluating = false, evaluation = eval)
+
                 val xp = when (eval.outcome) {
                     "CORRECT" -> if (wasRetrying) 45 else 40
                     "PARTIAL" -> 25
@@ -583,8 +1177,7 @@ class AppViewModel(
                     )
                 }
 
-                _arenaState.value = _arenaState.value.copy(evaluating = false, evaluation = eval)
-                if (profile.value.voiceEnabled) {
+                if (profile.value.voiceEnabled && !isFixedAnswerQuiz) {
                     voiceController.speak(eval.professorFeedback)
                 }
             } catch (e: CancellationException) {
@@ -595,6 +1188,80 @@ class AppViewModel(
                     error = e.localizedMessage ?: "Errore durante la correzione con Gemini."
                 )
             }
+        }
+    }
+
+    private fun evaluateFixedAnswerLocally(
+        exercise: com.example.data.model.ExerciseItem,
+        studentAnswer: String
+    ): PedagogicalEvaluation {
+        val normStudent = studentAnswer.trim().lowercase()
+        val normExpected = exercise.expectedAnswer.trim().lowercase()
+
+        val isCorrect = when (exercise.type) {
+            ExerciseType.TRUE_FALSE -> {
+                val studentBool = when {
+                    normStudent.startsWith("vero") -> true
+                    normStudent.startsWith("falso") -> false
+                    else -> null
+                }
+                val expectedBool = when {
+                    normExpected.startsWith("vero") || normExpected.contains("è vero") -> true
+                    normExpected.startsWith("falso") || normExpected.contains("è falso") -> false
+                    else -> null
+                }
+                studentBool != null && studentBool == expectedBool
+            }
+            ExerciseType.SEQUENCE_ORDER -> {
+                val expectedOrder = exercise.options.joinToString(" -> ").trim().lowercase()
+                normStudent == expectedOrder || normStudent == normExpected
+            }
+            ExerciseType.MULTIPLE_CHOICE -> {
+                normStudent == normExpected ||
+                    (normStudent.length >= 3 && normExpected.startsWith(normStudent)) ||
+                    (normExpected.length >= 3 && normStudent.startsWith(normExpected))
+            }
+            else -> normStudent == normExpected
+        }
+
+        val displayModelAnswer = if (exercise.type == ExerciseType.SEQUENCE_ORDER && exercise.options.isNotEmpty()) {
+            exercise.options.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString("\n")
+        } else {
+            exercise.expectedAnswer
+        }
+
+        return if (isCorrect) {
+            PedagogicalEvaluation(
+                outcome = "CORRECT",
+                gradeTen = 10,
+                comprehensionScore = 5,
+                correctnessScore = 5,
+                completenessScore = 5,
+                precisionScore = 5,
+                expressionScore = 5,
+                professorFeedback = "Esatto Riccardo! Risposta corretta al primo colpo!",
+                whatWasRight = "Hai scelto subito la risposta giusta.",
+                whatIsMissing = "",
+                retryPrompt = "",
+                modelAnswer = displayModelAnswer,
+                weakTopic = null
+            )
+        } else {
+            PedagogicalEvaluation(
+                outcome = "NEEDS_RETRY",
+                gradeTen = 5,
+                comprehensionScore = 2,
+                correctnessScore = 1,
+                completenessScore = 2,
+                precisionScore = 2,
+                expressionScore = 3,
+                professorFeedback = "Non è quella giusta, ma nessun problema! Guarda la risposta corretta qui sotto e riprova.",
+                whatWasRight = "Hai provato subito a rispondere.",
+                whatIsMissing = "Confronta la tua scelta con la soluzione corretta qui sotto.",
+                retryPrompt = "Vuoi riprovare subito?",
+                modelAnswer = displayModelAnswer,
+                weakTopic = exercise.topicTag
+            )
         }
     }
 
@@ -813,13 +1480,24 @@ class AppViewModel(
         )
         _professorSending.value = true
 
+        val sourceKnowledge = activeWorld.value?.sections?.joinToString("\n\n") { sec ->
+            buildString {
+                appendLine("PARAGRAFO: ${sec.title}")
+                if (sec.explanation.isNotBlank()) appendLine("Testo: ${sec.explanation}")
+                if (sec.definitions.isNotEmpty()) appendLine("Definizioni: ${sec.definitions.joinToString(" | ")}")
+                if (sec.coreConcepts.isNotEmpty()) appendLine("Concetti: ${sec.coreConcepts.joinToString(" | ")}")
+                if (sec.keywords.isNotEmpty()) appendLine("Parole chiave: ${sec.keywords.joinToString(", ")}")
+            }
+        }.orEmpty()
+
         viewModelScope.launch {
             var finalReply = ""
             try {
                 geminiService.streamProfessorChat(
                     context = _professorContext.value,
                     recentHistory = recent,
-                    userMessage = userText.trim()
+                    userMessage = userText.trim(),
+                    sourceKnowledge = sourceKnowledge
                 ).collect { accumulated ->
                     finalReply = accumulated
                     _professorMessages.value = _professorMessages.value.map { m ->
@@ -1001,8 +1679,10 @@ class AppViewModel(
         viewModelScope.launch {
             val res = repository.deleteStudyWorld(currentUserId, worldId)
             if (res.isSuccess) {
+                SourcePageStore.deletePagesForWorld(appContext, worldId)
+                LocalQuizStore.deleteForWorld(appContext, worldId)
                 if (_selectedWorldId.value == worldId) _selectedWorldId.value = null
-                _bannerMessage.value = "Percorso eliminato."
+                _bannerMessage.value = "Fonte e percorso eliminati."
             }
         }
     }

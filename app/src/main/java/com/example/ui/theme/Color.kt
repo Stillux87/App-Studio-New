@@ -2,25 +2,30 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Palette — Il Mondo del Professore (Premium 3D Mobile Adventure Game)
-val MidnightVoid = Color(0xFF070B1E)
-val DeepNightBlue = Color(0xFF0D1433)
-val RoyalIndigoSurface = Color(0xFF151E48)
-val ElevatedCosmicCard = Color(0xFF1C275C)
-val GlassPanelSurface = Color(0xCC131C42)
+// Joyful, vibrant, high-contrast CARTOON palette for Riccardo
+val MidnightVoid = Color(0xFFFFF8E7)          // Sunny warm cartoon cream-sky backdrop
+val DeepNightBlue = Color(0xFFFFFFFF)         // Pure bright white cartoon cards & bars
+val RoyalIndigoSurface = Color(0xFFE6F3FF)    // Cheerful pastel sky surface for chips & sections
+val ElevatedCosmicCard = Color(0xFFFFFFFF)    // Pure white card
+val GlassPanelSurface = Color(0xFFFFFFFF)     // High-contrast crisp comic card
 
-val ElectricBlue = Color(0xFF2D7DFF)
-val LuminousCyan = Color(0xFF38E8FF)
-val MysticViolet = Color(0xFF8B5CF6)
-val MagentaSpark = Color(0xFFEC4899)
+val ElectricBlue = Color(0xFF1D6BFF)          // Vivid cartoon hero blue
+val LuminousCyan = Color(0xFF00A6C7)          // Bright cartoon turquoise
+val MysticViolet = Color(0xFF7B3FF2)          // Playful grape purple
+val MagentaSpark = Color(0xFFE91E78)          // Bubblegum cartoon pink-magenta
 
-val GoldReward = Color(0xFFFFC83D)
-val GoldDeep = Color(0xFFD99B00)
-val EmeraldSuccess = Color(0xFF22D37A)
-val AmberHint = Color(0xFFFF9838)
-val CoralAlert = Color(0xFFFF5E7E)
+val GoldReward = Color(0xFFD97706)            // Warm sunny cartoon gold
+val GoldDeep = Color(0xFF9A4E00)
+val EmeraldSuccess = Color(0xFF16A34A)        // Juicy cartoon green
+val AmberHint = Color(0xFFEA580C)             // Energetic tangerine orange
+val CoralAlert = Color(0xFFE11D48)            // Bold cartoon cherry red
 
-val StarlightWhite = Color(0xFFF6F9FF)
-val MistBlueText = Color(0xFFB5C4E8)
-val SubtleOutline = Color(0x44638CFF)
-val GoldOutline = Color(0x88FFC83D)
+val StarlightWhite = Color(0xFF16203A)        // Deep friendly comic-book ink
+val MistBlueText = Color(0xFF3B4D6B)          // Crisp readable secondary comic ink
+val SubtleOutline = Color(0xFF98B7E6)         // Chunky visible cartoon borders
+val GoldOutline = Color(0xFFF59E0B)
+
+// Vivid highlighter tones for Ripasso text emphasis
+val HighlightYellow = Color(0xAAFFE44D)
+val HighlightMint = Color(0x886EE7B7)
+val HighlightSky = Color(0x887DD3FC)
