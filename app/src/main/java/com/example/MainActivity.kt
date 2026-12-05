@@ -172,6 +172,7 @@ private fun AuthenticatedWorldHost(
     val worldCoverVersion by viewModel.worldCoverVersion.collectAsStateWithLifecycle()
     val visualStudyBusyPage by viewModel.visualStudyBusyPage.collectAsStateWithLifecycle()
     val visualStudyVersion by viewModel.visualStudyVersion.collectAsStateWithLifecycle()
+    val didacticMemory by viewModel.didacticMemory.collectAsStateWithLifecycle()
     val combinedConceptMap by viewModel.combinedConceptMap.collectAsStateWithLifecycle()
     val combinedExercises by viewModel.combinedExercises.collectAsStateWithLifecycle()
     val handwrittenTestState by viewModel.handwrittenTestState.collectAsStateWithLifecycle()
@@ -339,7 +340,9 @@ private fun AuthenticatedWorldHost(
                         },
                         onMarkSectionStudied = viewModel::markSectionStudied,
                         onListenSection = viewModel::speakText,
-                        onRequestSpiegamelo = viewModel::requestAlternativeExplanation,
+                        onRequestSpiegamelo = { sec -> viewModel.requestAlternativeExplanation(sec, "SEMPLICISSIMO") },
+                        onRequestLevelExplanation = viewModel::requestAlternativeExplanation,
+                        onExplainWord = viewModel::explainDictionaryWord,
                         onDismissSpiegamelo = viewModel::dismissAlternativeExplanation,
                         onCheckUnderstanding = { sec ->
                             viewModel.triggerMiniCheckUp(
@@ -447,7 +450,7 @@ private fun AuthenticatedWorldHost(
                         isListening = isListening,
                         isSpeaking = isSpeaking,
                         partialTranscript = partialTranscript,
-                        onStartInterrogation = viewModel::startInterrogation,
+                        onStartInterrogation = { diff -> viewModel.startInterrogation(diff) },
                         onSendAnswer = viewModel::sendInterrogationAnswer,
                         onConclude = viewModel::concludeInterrogation,
                         onReset = viewModel::resetInterrogation,
@@ -522,6 +525,7 @@ private fun AuthenticatedWorldHost(
                                 worlds = worlds,
                                 attempts = attempts,
                                 reviews = reviews,
+                                didacticMemory = didacticMemory,
                                 userEmail = userEmail,
                                 onSaveSettings = viewModel::updateParentSettings,
                                 onSelectWorld = { wId ->

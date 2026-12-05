@@ -139,87 +139,170 @@ fun HomeWorldScreen(
             contentPadding = PaddingValues(top = 12.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Compact Header with tappable Riccardo's photo + Upload shortcut + Settings
+            // Signature 3D Cartoon Royal-Blue Hero Header with Riccardo's Avatar + Golden Star XP Bar!
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                val xpInLevel = profile.xp % 200
+                val xpProgress = (xpInLevel / 200f).coerceIn(0.08f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color(0xFF0E3A99))
+                        .padding(bottom = 5.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clickable {
-                                    avatarPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF2176FF), Color(0xFF1452CC))
+                                )
+                            )
+                            .border(2.5.dp, Color(0xFF93C5FD), RoundedCornerShape(26.dp))
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(58.dp)
+                                        .clickable {
+                                            avatarPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        }
+                                ) {
+                                    val bmp = customChildAvatar
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Foto profilo di ${profile.explorerName}",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(CircleShape)
+                                                .border(3.dp, Color(0xFFFFD43B), CircleShape)
+                                        )
+                                    } else {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.img_riccardo_avatar),
+                                            contentDescription = "Avatar di ${profile.explorerName}",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(56.dp)
+                                                .clip(CircleShape)
+                                                .border(3.dp, Color(0xFFFFD43B), CircleShape)
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFFFD43B))
+                                            .border(1.8.dp, Color.White, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.CameraAlt, "Cambia foto profilo", tint = Color(0xFF16203A), modifier = Modifier.size(12.dp))
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Ciao ${profile.explorerName}!",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = "Pronto per una nuova avventura?",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFD6EAFF)
                                     )
                                 }
-                        ) {
-                            val bmp = customChildAvatar
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Foto profilo di ${profile.explorerName}",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, LuminousCyan, CircleShape)
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_riccardo_avatar),
-                                    contentDescription = "Avatar di ${profile.explorerName}",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, LuminousCyan, CircleShape)
-                                )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(ElectricBlue)
-                                    .border(1.5.dp, Color.White, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.CameraAlt, "Cambia foto profilo", tint = Color.White, modifier = Modifier.size(11.dp))
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Ciao ${profile.explorerName}!",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = StarlightWhite,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Liv. ${profile.level} · ${profile.xp} XP · Tocca la foto per cambiarla",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GoldReward
-                            )
-                        }
-                    }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onOpenUpload) {
-                            Icon(
-                                imageVector = Icons.Default.UploadFile,
-                                contentDescription = "Carica PDF o Foto",
-                                tint = LuminousCyan
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = onOpenUpload,
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.20f))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.UploadFile,
+                                        contentDescription = "Carica PDF o Foto",
+                                        tint = Color.White
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                IconButton(
+                                    onClick = onOpenSettings,
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.20f))
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Settings,
+                                        contentDescription = "Area Genitore e Impostazioni",
+                                        tint = Color.White
+                                    )
+                                }
+                            }
                         }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = "Impostazioni",
-                                tint = MistBlueText
-                            )
+
+                        Spacer(Modifier.height(12.dp))
+                        // Golden Star XP Progress Bar (matching mockup!)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF0E3A99).copy(alpha = 0.65f))
+                                .border(1.5.dp, Color(0xFFFFD43B).copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("⭐", fontSize = 22.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${profile.xp} XP",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color(0xFFFFE066),
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = "Livello ${profile.level} · 🔥 ${profile.streakDays.coerceAtLeast(1)}g",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                LinearProgressIndicator(
+                                    progress = { xpProgress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    color = Color(0xFFFFD43B),
+                                    trackColor = Color.White.copy(alpha = 0.25f)
+                                )
+                            }
                         }
                     }
                 }

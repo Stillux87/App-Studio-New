@@ -100,6 +100,8 @@ fun BibliotecaScreen(
     onMarkSectionStudied: (String) -> Unit,
     onListenSection: (String) -> Unit,
     onRequestSpiegamelo: (StudySection) -> Unit,
+    onRequestLevelExplanation: (StudySection, String) -> Unit = { sec, _ -> onRequestSpiegamelo(sec) },
+    onExplainWord: (word: String, sectionTitle: String) -> Unit = { _, _ -> },
     onDismissSpiegamelo: () -> Unit,
     onCheckUnderstanding: (StudySection) -> Unit,
     onOpenSourcePage: (Int) -> Unit = {},
@@ -463,30 +465,71 @@ fun BibliotecaScreen(
                                 }
                             }
 
-                            // Actions
+                            // 3-Level Explanations + Quick Actions
                             item(key = "actions_${pageSec.id}") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = { onRequestSpiegamelo(pageSec) },
-                                        modifier = Modifier.weight(1f)
+                                GameGlassPanel(accentBorder = MysticViolet.copy(alpha = 0.65f)) {
+                                    Text(
+                                        text = "🎓 SPIEGAZIONE A 3 LIVELLI DEL PROFESSORE",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MysticViolet,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Default.AutoAwesome, null, tint = GoldReward, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Spiega più chiaro", color = GoldReward)
+                                        listOf(
+                                            Triple("🌱 Semplice", "SEMPLICISSIMO", EmeraldSuccess),
+                                            Triple("📘 Scuola", "SCOLASTICO", ElectricBlue),
+                                            Triple("🔬 A fondo", "APPROFONDITO", MysticViolet)
+                                        ).forEach { (label, levelCode, col) ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(col.copy(alpha = 0.14f))
+                                                    .border(2.dp, col, RoundedCornerShape(14.dp))
+                                                    .clickable { onRequestLevelExplanation(pageSec, levelCode) }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = col,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        }
                                     }
-                                    OutlinedButton(
-                                        onClick = { onCheckUnderstanding(pageSec) },
-                                        modifier = Modifier.weight(1f)
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Icon(Icons.Default.Quiz, null, tint = EmeraldSuccess, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Domandina", color = EmeraldSuccess)
+                                        OutlinedButton(
+                                            onClick = {
+                                                val firstWord = pageSec.keywords.firstOrNull() ?: pageSec.title
+                                                onExplainWord(firstWord, pageSec.title)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Default.AutoAwesome, null, tint = GoldReward, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Dizionario", color = GoldReward, fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onCheckUnderstanding(pageSec) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Default.Quiz, null, tint = EmeraldSuccess, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Domandina", color = EmeraldSuccess, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(12.dp))
                                 val isStudied = world.studiedSectionIds.contains(pageSec.id)
                                 GlowActionButton(
                                     text = if (isStudied) "Paragrafo studiato ✓" else "Segna paragrafo come studiato",

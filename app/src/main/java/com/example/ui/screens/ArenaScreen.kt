@@ -69,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -166,6 +167,18 @@ fun ArenaScreen(
 
     var answerText by remember(current?.id) { mutableStateOf("") }
     var selectedChoice by remember(current?.id) { mutableStateOf<String?>(null) }
+    var examModeNoHints by remember { mutableStateOf(false) }
+    var examElapsedSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(examModeNoHints) {
+        if (examModeNoHints) {
+            examElapsedSeconds = 0
+            while (examModeNoHints) {
+                kotlinx.coroutines.delay(1000L)
+                examElapsedSeconds++
+            }
+        }
+    }
     var selectedTf by remember(current?.id) { mutableStateOf<String?>(null) }
     val sequenceItems = remember(current?.id) {
         mutableStateListOf<String>().apply {
@@ -578,6 +591,41 @@ fun ArenaScreen(
                         }
                     } else {
 
+                    // Realistic Exam Mode toggle (optional live timer + no hints!)
+                    item(key = "exam_mode_bar") {
+                        val mins = examElapsedSeconds / 60
+                        val secs = examElapsedSeconds % 60
+                        val timeText = "%02d:%02d".format(mins, secs)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (examModeNoHints) CoralAlert.copy(alpha = 0.14f) else RoyalIndigoSurface)
+                                .border(
+                                    width = 2.dp,
+                                    color = if (examModeNoHints) CoralAlert else SubtleOutline,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable { examModeNoHints = !examModeNoHints }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (examModeNoHints) "⏱️ VERIFICA ATTIVA · $timeText (senza aiuti)" else "⏱️ Attiva Modalità Verifica (timer & no aiuti)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (examModeNoHints) CoralAlert else StarlightWhite,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = if (examModeNoHints) "OFF" else "ON",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (examModeNoHints) CoralAlert else ElectricBlue,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
                     // Question Card
                     item {
                         val accent = exerciseAccentColor(current.type)
@@ -683,8 +731,8 @@ fun ArenaScreen(
                                 }
                             }
 
-                            // Optional Hint toggle
-                            if (current.hint.isNotBlank()) {
+                            // Optional Hint toggle (hidden in Realistic Exam Mode!)
+                            if (current.hint.isNotBlank() && !examModeNoHints) {
                                 Spacer(Modifier.height(10.dp))
                                 Row(
                                     modifier = Modifier

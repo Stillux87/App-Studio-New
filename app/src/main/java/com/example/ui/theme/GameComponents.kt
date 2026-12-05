@@ -263,61 +263,77 @@ fun GlowActionButton(
 fun GameTopBar(
     title: String,
     subtitle: String? = null,
-    accentColor: Color = LuminousCyan,
+    accentColor: Color = ElectricBlue,
     onBack: () -> Unit,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    Row(
+    // Signature 3D Cartoon Royal-Blue Rounded Top Banner (matching mockup!)
+    val headerShape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(Color(0xFF0E3A99), shape = headerShape)
+            .padding(bottom = 4.dp)
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(50.dp)
-                .clip(CircleShape)
-                .background(accentColor.copy(alpha = 0.35f))
-                .padding(bottom = 3.dp)
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(2.2.dp, accentColor, CircleShape)
-                    .testTag("top_bar_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Torna al mondo",
-                    tint = StarlightWhite
+                .fillMaxWidth()
+                .clip(headerShape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF1D6BFF), Color(0xFF1452CC))
+                    )
                 )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0C3487))
+                    .padding(bottom = 3.dp)
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(2.dp, Color(0xFF93C5FD), CircleShape)
+                        .testTag("top_bar_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Torna indietro",
+                        tint = Color(0xFF1452CC)
+                    )
+                }
             }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = StarlightWhite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accentColor,
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFFD6EAFF),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(8.dp))
-            trailing()
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
         }
     }
 }

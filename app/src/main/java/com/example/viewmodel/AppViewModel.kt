@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.GeminiProfessorService
 import com.example.data.ai.HandwrittenTestReport
+import com.example.data.media.DidacticMemoryStore
 import com.example.data.media.LocalConceptMapStore
 import com.example.data.media.LocalQuizStore
 import com.example.data.media.MaterialMediaLoader
@@ -14,6 +15,7 @@ import com.example.data.media.PrintableTestGenerator
 import com.example.data.media.ProfessorVoiceController
 import com.example.data.media.SourcePageStore
 import com.example.data.media.StagedPage
+import com.example.data.media.TopicMemoryRecord
 import com.example.data.media.VisualStudyStore
 import com.example.data.media.VoiceEngineStatus
 import com.example.data.model.ActivityAttempt
@@ -191,6 +193,9 @@ class AppViewModel(
     private val _visualStudyVersion = MutableStateFlow(0)
     val visualStudyVersion: StateFlow<Int> = _visualStudyVersion.asStateFlow()
 
+    private val _didacticMemory = MutableStateFlow<List<TopicMemoryRecord>>(emptyList())
+    val didacticMemory: StateFlow<List<TopicMemoryRecord>> = _didacticMemory.asStateFlow()
+
     private val _localDeepMap = MutableStateFlow<Pair<List<ConceptNode>, List<ConceptEdge>>?>(null)
 
     val combinedConceptMap: StateFlow<Pair<List<ConceptNode>, List<ConceptEdge>>> = combine(
@@ -285,6 +290,7 @@ class AppViewModel(
     init {
         viewModelScope.launch {
             repository.ensureProfileExists(currentUserId)
+            _didacticMemory.value = DidacticMemoryStore.loadAll(appContext)
         }
         viewModelScope.launch {
             activeWorld.collect { world ->
@@ -668,19 +674,27 @@ class AppViewModel(
         }
     }
 
-    fun requestAlternativeExplanation(section: StudySection) {
+    fun requestAlternativeExplanation(section: StudySection, level: String = "SEMPLICISSIMO") {
         val worldTitle = activeWorld.value?.title ?: "Studio"
+        val levelLabel = when (level) {
+            "APPROFONDITO" -> "Livello Approfondito 🔬"
+            "SCOLASTICO" -> "Livello Scolastico 📘"
+            else -> "Livello Semplicissimo 🌱"
+        }
         viewModelScope.launch {
             _altExplanation.value = AlternativeExplanationState(
                 visible = true,
-                sectionTitle = section.title,
+                sectionTitle = "${section.title} · $levelLabel",
                 loading = true
             )
             try {
-                val explanation = geminiService.explainSectionDifferently(section, worldTitle)
+                val decoratedSection = section.copy(
+                    title = "${section.title} [STILE RICHIESTO: $level]"
+                )
+                val explanation = geminiService.explainSectionDifferently(decoratedSection, worldTitle)
                 _altExplanation.value = AlternativeExplanationState(
                     visible = true,
-                    sectionTitle = section.title,
+                    sectionTitle = "${section.title} · $levelLabel",
                     loading = false,
                     text = explanation
                 )
@@ -692,12 +706,22 @@ class AppViewModel(
             } catch (e: Exception) {
                 _altExplanation.value = AlternativeExplanationState(
                     visible = true,
-                    sectionTitle = section.title,
+                    sectionTitle = "${section.title} · $levelLabel",
                     loading = false,
                     error = e.localizedMessage ?: "Errore del Professore."
                 )
             }
         }
+    }
+
+    fun explainDictionaryWord(word: String, sectionTitle: String) {
+        val world = activeWorld.value
+        val pseudoSection = StudySection(
+            id = "dict_$word",
+            title = "Dizionario: $word",
+            explanation = "Spiega il significato della parola '$word' nel contesto di '$sectionTitle' (${world?.title.orEmpty()}) con: 1) Significato semplice per un bambino di 9 anni, 2) Un esempio pratico facile, 3) Come ricordarla all'interrogazione."
+        )
+        requestAlternativeExplanation(pseudoSection, level = "SEMPLICISSIMO")
     }
 
     fun dismissAlternativeExplanation() {
@@ -1153,6 +1177,16 @@ class AppViewModel(
                 awardXpAndBadge(xp, badge)
                 markZoneExplored(WorldZone.ARENA)
 
+                // Record outcome in persistent Didactic Memory (5 mastery levels + recurring mistakes!)
+                _didacticMemory.value = DidacticMemoryStore.recordOutcome(
+                    context = appContext,
+                    worldId = world.id,
+                    subject = world.subject,
+                    topicTitle = exercise.topicTag.ifBlank { world.title },
+                    gradeTen = eval.gradeTen,
+                    mistakeNote = if (eval.outcome != "CORRECT") eval.whatIsMissing.ifBlank { exercise.prompt.take(90) } else null
+                )
+
                 // Adapt review plan automatically when concept needs strengthening
                 if (eval.outcome != "CORRECT") {
                     val topic = eval.weakTopic ?: exercise.topicTag
@@ -1321,12 +1355,20 @@ class AppViewModel(
 
     // --- TORRE DELL'INTERROGAZIONE ---
 
-    fun startInterrogation() {
+    fun startInterrogation(difficulty: String = "NORMALE") {
         val world = activeWorld.value ?: return
+        val diffLabel = when (difficulty) {
+            "FACILE" -> "Livello FACILE (domande guidate, semplici e incoraggianti)"
+            "DIFFICILE" -> "Livello DIFFICILE (domande approfondite, collegamenti e dettagli)"
+            else -> "Livello NORMALE (equilibrato per 4ª/5ª elementare)"
+        }
+        val worldWithDiff = world.copy(
+            summary = "${world.summary}\n[LIVELLO INTERROGAZIONE: $diffLabel. Valuta la comprensione del concetto anche se il bambino usa parole sue.]"
+        )
         viewModelScope.launch {
             _interrogationState.value = InterrogationUiState(active = true, loading = true)
             try {
-                val firstTurn = geminiService.conductInterrogationTurn(world, emptyList(), null)
+                val firstTurn = geminiService.conductInterrogationTurn(worldWithDiff, emptyList(), null)
                 val msg = InterrogationMessage(
                     id = UUID.randomUUID().toString(),
                     isProfessor = true,
@@ -1442,6 +1484,14 @@ class AppViewModel(
                     )
                 }
                 awardXpAndBadge(report.xpEarned, "tower_speaker")
+                _didacticMemory.value = DidacticMemoryStore.recordOutcome(
+                    context = appContext,
+                    worldId = world.id,
+                    subject = world.subject,
+                    topicTitle = world.title,
+                    gradeTen = report.gradeTen,
+                    mistakeNote = report.gapsToReview.firstOrNull()
+                )
                 _interrogationState.value = _interrogationState.value.copy(
                     loading = false,
                     report = report
@@ -1480,15 +1530,27 @@ class AppViewModel(
         )
         _professorSending.value = true
 
-        val sourceKnowledge = activeWorld.value?.sections?.joinToString("\n\n") { sec ->
-            buildString {
-                appendLine("PARAGRAFO: ${sec.title}")
-                if (sec.explanation.isNotBlank()) appendLine("Testo: ${sec.explanation}")
-                if (sec.definitions.isNotEmpty()) appendLine("Definizioni: ${sec.definitions.joinToString(" | ")}")
-                if (sec.coreConcepts.isNotEmpty()) appendLine("Concetti: ${sec.coreConcepts.joinToString(" | ")}")
-                if (sec.keywords.isNotEmpty()) appendLine("Parole chiave: ${sec.keywords.joinToString(", ")}")
+        val memoryDigest = DidacticMemoryStore.buildProfessorMemoryPromptDigest(
+            records = _didacticMemory.value,
+            activeSubject = activeWorld.value?.subject
+        )
+        val sourceKnowledge = buildString {
+            if (memoryDigest.isNotBlank()) {
+                appendLine(memoryDigest)
+                appendLine()
             }
-        }.orEmpty()
+            append(
+                activeWorld.value?.sections?.joinToString("\n\n") { sec ->
+                    buildString {
+                        appendLine("PARAGRAFO: ${sec.title}")
+                        if (sec.explanation.isNotBlank()) appendLine("Testo: ${sec.explanation}")
+                        if (sec.definitions.isNotEmpty()) appendLine("Definizioni: ${sec.definitions.joinToString(" | ")}")
+                        if (sec.coreConcepts.isNotEmpty()) appendLine("Concetti: ${sec.coreConcepts.joinToString(" | ")}")
+                        if (sec.keywords.isNotEmpty()) appendLine("Parole chiave: ${sec.keywords.joinToString(", ")}")
+                    }
+                }.orEmpty()
+            )
+        }
 
         viewModelScope.launch {
             var finalReply = ""
@@ -1679,10 +1741,20 @@ class AppViewModel(
         viewModelScope.launch {
             val res = repository.deleteStudyWorld(currentUserId, worldId)
             if (res.isSuccess) {
+                // Clean up ALL local artifacts belonging strictly to this world
+                // (never touches other worlds, child_profile_avatar.jpg, or global settings!)
                 SourcePageStore.deletePagesForWorld(appContext, worldId)
+                SourcePageStore.deleteWorldCoverImage(appContext, worldId)
                 LocalQuizStore.deleteForWorld(appContext, worldId)
-                if (_selectedWorldId.value == worldId) _selectedWorldId.value = null
-                _bannerMessage.value = "Fonte e percorso eliminati."
+                LocalConceptMapStore.deleteForWorld(appContext, worldId)
+                VisualStudyStore.deleteForWorld(appContext, worldId)
+                _didacticMemory.value = DidacticMemoryStore.deleteForWorld(appContext, worldId)
+                if (_selectedWorldId.value == worldId || activeWorld.value?.id == worldId) {
+                    _selectedWorldId.value = null
+                    _localQuizBanks.value = emptyMap()
+                    _localDeepMap.value = null
+                }
+                _bannerMessage.value = "Fonte e percorso eliminati completamente."
             }
         }
     }

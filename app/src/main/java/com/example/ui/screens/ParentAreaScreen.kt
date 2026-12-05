@@ -53,6 +53,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.media.DidacticMemoryStore
+import com.example.data.media.MasteryLevel
+import com.example.data.media.TopicMemoryRecord
 import com.example.data.model.ActivityAttempt
 import com.example.data.model.ReviewScheduleItem
 import com.example.data.model.StudyWorld
@@ -80,6 +83,7 @@ fun ParentAreaScreen(
     worlds: List<StudyWorld>,
     attempts: List<ActivityAttempt>,
     reviews: List<ReviewScheduleItem>,
+    didacticMemory: List<TopicMemoryRecord> = emptyList(),
     userEmail: String?,
     onSaveSettings: (explorerName: String, checkUpMinutes: Int, highQuality3d: Boolean, voiceEnabled: Boolean) -> Unit,
     onSelectWorld: (String) -> Unit,
@@ -185,17 +189,87 @@ fun ParentAreaScreen(
 
                 GameGlassPanel(
                     modifier = Modifier.fillMaxWidth(),
-                    accentBorder = EmeraldSuccess.copy(alpha = 0.55f)
+                    accentBorder = EmeraldSuccess.copy(alpha = 0.7f)
                 ) {
-                    Text("Riepilogo Apprendimento", style = MaterialTheme.typography.titleMedium, color = EmeraldSuccess)
+                    Text("📊 Riepilogo Settimanale", style = MaterialTheme.typography.titleLarge, color = EmeraldSuccess)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "• Tempo totale di studio: ${profile.totalStudyMinutes} minuti\n" +
-                            "• Mondi creati: ${worlds.size} · Attività valutate: ${attempts.size}\n" +
-                            "• Media attuale: $avgGrade · Ripassi in attesa: $pendingReviews",
+                        text = "• Tempo totale di studio: ${profile.totalStudyMinutes} minuti (🔥 ${profile.streakDays.coerceAtLeast(1)} giorni di fila)\n" +
+                            "• Argomenti caricati: ${worlds.size} · Attività valutate: ${attempts.size}\n" +
+                            "• Media voti: $avgGrade · Ripassi consigliati: $pendingReviews",
                         style = MaterialTheme.typography.bodyMedium,
                         color = StarlightWhite
                     )
+                }
+
+                // 1B. Didactic Memory Breakdown (5 Mastery Levels + Concrete Parent Tips!)
+                val dueTopics = remember(didacticMemory) { DidacticMemoryStore.getDueForReview(didacticMemory) }
+                GameGlassPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    accentBorder = MysticViolet.copy(alpha = 0.7f)
+                ) {
+                    Text("🧠 Memoria Didattica del Professore", style = MaterialTheme.typography.titleLarge, color = MysticViolet)
+                    Spacer(Modifier.height(6.dp))
+                    if (didacticMemory.isEmpty()) {
+                        Text(
+                            text = "Appena ${profile.explorerName} completerà i primi quiz o interrogazioni, qui vedrai i 5 livelli di padronanza, gli errori ricorrenti e consigli pratici su cosa ripassare insieme.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MistBlueText
+                        )
+                    } else {
+                        val countsByLevel = MasteryLevel.entries.associateWith { lvl ->
+                            didacticMemory.count { it.masteryLevel == lvl }
+                        }
+                        Text(
+                            text = MasteryLevel.entries.joinToString("  ·  ") { lvl ->
+                                "${lvl.emoji} ${lvl.labelIt}: ${countsByLevel[lvl] ?: 0}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StarlightWhite,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        val focusRecords = dueTopics.take(4).ifEmpty { didacticMemory.take(4) }
+                        Text(
+                            text = "💡 Consigli pratici su cosa ripassare insieme (senza pressione):",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GoldReward,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        focusRecords.forEach { rec ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(RoyalIndigoSurface)
+                                    .border(1.5.dp, SubtleOutline, RoundedCornerShape(14.dp))
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = "${rec.masteryLevel.emoji} ${rec.topicTitle} (${rec.subject}) · ${rec.masteryLevel.labelIt}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = StarlightWhite,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Ultimo voto: ${rec.lastGradeTen}/10 · Tentativi: ${rec.attemptsCount}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MistBlueText
+                                )
+                                rec.recurringErrors.lastOrNull()?.let { err ->
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = "Punto da rivedere insieme: $err",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = AmberHint,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 // 2. Materials & Worlds Manager

@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -103,7 +105,7 @@ fun InterrogationScreen(
     isListening: Boolean,
     isSpeaking: Boolean,
     partialTranscript: String,
-    onStartInterrogation: () -> Unit,
+    onStartInterrogation: (difficulty: String) -> Unit,
     onSendAnswer: (String) -> Unit,
     onConclude: () -> Unit,
     onReset: () -> Unit,
@@ -117,6 +119,7 @@ fun InterrogationScreen(
     val context = LocalContext.current
     var draftAnswer by remember { mutableStateOf("") }
     var liveVoiceMode by remember { mutableStateOf(true) }
+    var selectedDifficulty by remember { mutableStateOf("NORMALE") }
     var wasProfessorSpeaking by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -281,14 +284,44 @@ fun InterrogationScreen(
                             modifier = Modifier.fillMaxWidth(),
                             accentBorder = GoldReward.copy(alpha = 0.55f)
                         ) {
-                            Text("Come funziona la Torre:", style = MaterialTheme.typography.titleMedium, color = LuminousCyan)
-                            Spacer(Modifier.height(8.dp))
+                            Text("Scegli il livello dell'interrogazione:", style = MaterialTheme.typography.titleMedium, color = ElectricBlue)
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    Triple("🌱 Facile", "FACILE", EmeraldSuccess),
+                                    Triple("⭐ Normale", "NORMALE", ElectricBlue),
+                                    Triple("🔥 Difficile", "DIFFICILE", AmberHint)
+                                ).forEach { (label, code, col) ->
+                                    val isSel = selectedDifficulty == code
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (isSel) col else col.copy(alpha = 0.14f))
+                                            .border(2.dp, col, RoundedCornerShape(14.dp))
+                                            .clickable { selectedDifficulty = code }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isSel) Color.White else col,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
                             Text(
-                                text = "• Il Professore ti farà una domanda alla volta, partendo facile e poi approfondendo.\n" +
-                                    "• Puoi rispondere a VOCE usando il microfono oppure scrivendo.\n" +
-                                    "• Se ti blocchi, il Professore ti dà un piccolo indizio per aiutarti a ragionare.\n" +
-                                    "• Alla fine ricevi la tua pagella con punti di forza, consigli e XP!",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "• Il Professore ti saluta e fa una domanda alla volta.\n" +
+                                    "• Rispondi parlando col microfono oppure scrivendo.\n" +
+                                    "• Valuta se hai capito i concetti, anche con parole tue!\n" +
+                                    "• Alla fine ricevi voto, punti forti e consigli salvati nella memoria didattica.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = StarlightWhite
                             )
                         }
@@ -304,7 +337,7 @@ fun InterrogationScreen(
                             endColor = AmberHint,
                             modifier = Modifier.fillMaxWidth(),
                             testTagName = "interrogation_start_button",
-                            onClick = onStartInterrogation
+                            onClick = { onStartInterrogation(selectedDifficulty) }
                         )
                         Spacer(Modifier.height(110.dp))
                     }

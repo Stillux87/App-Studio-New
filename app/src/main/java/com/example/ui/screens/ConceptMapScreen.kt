@@ -40,11 +40,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,6 +106,8 @@ fun ConceptMapScreen(
     val edges = conceptEdges
     var selectedNode by remember(world?.id, nodes.size) { mutableStateOf(nodes.firstOrNull()) }
     val expandedNodes = remember(world?.id) { mutableStateMapOf<String, Boolean>() }
+    var animatingTree by remember(world?.id) { mutableStateOf(false) }
+    var revealedBranches by remember(world?.id, nodes.size) { mutableIntStateOf(Int.MAX_VALUE) }
 
     val rootNode = remember(nodes) { nodes.firstOrNull { it.tier == 0 } ?: nodes.firstOrNull() }
     val childrenByParent = remember(nodes, rootNode) {
@@ -122,6 +127,20 @@ fun ConceptMapScreen(
         else nodes.filter { it.id != rootNode?.id && it.tier == 1 }
             .ifEmpty { nodes.filter { it.id != rootNode?.id } }
     }
+
+    // Progressive step-by-step animated reveal of the concept tree!
+    LaunchedEffect(animatingTree, tier1Nodes.size) {
+        if (animatingTree) {
+            revealedBranches = 0
+            for (step in 1..tier1Nodes.size) {
+                delay(550L)
+                revealedBranches = step
+            }
+            animatingTree = false
+        }
+    }
+
+    val visibleTier1Nodes = if (revealedBranches >= tier1Nodes.size) tier1Nodes else tier1Nodes.take(revealedBranches)
 
     val maxTier = remember(nodes) { (nodes.maxOfOrNull { it.tier } ?: 0) + 1 }
 
@@ -333,6 +352,16 @@ fun ConceptMapScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+                            OutlinedButton(
+                                onClick = { animatingTree = true },
+                                enabled = !animatingTree && tier1Nodes.isNotEmpty()
+                            ) {
+                                Text(
+                                    text = if (animatingTree) "▶ ..." else "▶ Anima",
+                                    color = EmeraldSuccess,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                         if (generatingExtra) {
                             Row(
@@ -425,9 +454,9 @@ fun ConceptMapScreen(
                     }
 
                     // TIER 1 BRANCHES -> TIER 2 SUB-BRANCHES -> TIER 3 LEAVES (True Tree Connectors!)
-                    itemsIndexed(tier1Nodes, key = { _, branch -> branch.id }) { branchIdx, branch ->
+                    itemsIndexed(visibleTier1Nodes, key = { _, branch -> branch.id }) { branchIdx, branch ->
                         val branchColor = branchPalette[branchIdx % branchPalette.size]
-                        val isLastTier1 = branchIdx == tier1Nodes.lastIndex
+                        val isLastTier1 = branchIdx == visibleTier1Nodes.lastIndex
                         val tier2Children = childrenByParent[branch.id].orEmpty()
                         val isTier1Expanded = expandedNodes[branch.id] ?: true
                         val isBranchSelected = selectedNode?.id == branch.id

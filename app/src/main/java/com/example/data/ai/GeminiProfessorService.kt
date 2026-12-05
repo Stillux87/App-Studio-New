@@ -66,14 +66,22 @@ class GeminiProfessorService {
 
     companion object {
         private const val TAG = "GeminiProfessorService"
-        // Fast, reliable model verified on device for sub-15s modular calls
+        // Tiered, official Google Firebase AI Logic model strategy:
+        // - Fast/low-cost workhorse for JSON quizzes, flashcards, vision extraction
         private const val FAST_MODEL = "gemini-3.5-flash-lite"
+        private const val FAST_MODEL_FALLBACK = "gemini-2.5-flash-lite"
+        // - Higher reasoning model for oral interrogation & complex pedagogical explanations
+        private const val REASONING_MODEL = "gemini-2.5-flash"
         private const val TTS_MODEL_PRIMARY = "gemini-3.1-flash-tts-preview"
         private const val TTS_MODEL_FALLBACK = "gemini-2.5-flash-preview-tts"
-        private const val IMAGE_MODEL_PRIMARY = "gemini-2.5-flash-image-preview"
-        private const val IMAGE_MODEL_FALLBACK = "gemini-2.5-flash-image"
+        // - Official GA image generation models (optional, non-blocking, session-capped)
+        private const val IMAGE_MODEL_PRIMARY = "gemini-2.5-flash-image"
+        private const val IMAGE_MODEL_FALLBACK = "gemini-3.1-flash-lite-image"
+        private const val MAX_IMAGE_GEN_PER_SESSION = 6
         private const val PROFESSOR_VOICE_NAME = "Puck"
     }
+
+    private val sessionImageGenCount = java.util.concurrent.atomic.AtomicInteger(0)
 
     // --- MODULAR COMPACT SCHEMAS (each call finishes in ~5-15s, never monolithic!) ---
 
@@ -784,11 +792,11 @@ class GeminiProfessorService {
             IMPORTANT: NO text, NO letters, NO words, NO numbers, NO watermarks anywhere in the image.
         """.trimIndent()
 
-        val imageModels = listOf(
-            IMAGE_MODEL_PRIMARY,
-            IMAGE_MODEL_FALLBACK,
-            "gemini-2.0-flash-preview-image-generation"
-        )
+        if (sessionImageGenCount.get() >= MAX_IMAGE_GEN_PER_SESSION) {
+            Log.i(TAG, "Skipping optional AI image gen (session cost cap $MAX_IMAGE_GEN_PER_SESSION reached)")
+            return@withContext null
+        }
+        val imageModels = listOf(IMAGE_MODEL_PRIMARY, IMAGE_MODEL_FALLBACK)
         for (modelName in imageModels) {
             try {
                 val model = Firebase.ai.generativeModel(
@@ -806,6 +814,7 @@ class GeminiProfessorService {
                     ?.filterIsInstance<InlineDataPart>()
                     ?.firstOrNull { it.mimeType.startsWith("image/") && it.inlineData.isNotEmpty() }
                 if (imgPart != null) {
+                    sessionImageGenCount.incrementAndGet()
                     Log.i(TAG, "Generated AI topic cover via $modelName (${imgPart.inlineData.size / 1024}KB)")
                     return@withContext imgPart.inlineData
                 }
@@ -981,11 +990,11 @@ class GeminiProfessorService {
             CRITICAL: ABSOLUTELY NO text, NO labels, NO letters, NO words, NO numbers, NO watermarks anywhere in the image.
         """.trimIndent()
 
-        val imageModels = listOf(
-            IMAGE_MODEL_PRIMARY,
-            IMAGE_MODEL_FALLBACK,
-            "gemini-2.0-flash-preview-image-generation"
-        )
+        if (sessionImageGenCount.get() >= MAX_IMAGE_GEN_PER_SESSION) {
+            Log.i(TAG, "Skipping optional AI image gen (session cost cap $MAX_IMAGE_GEN_PER_SESSION reached)")
+            return@withContext null
+        }
+        val imageModels = listOf(IMAGE_MODEL_PRIMARY, IMAGE_MODEL_FALLBACK)
         for (modelName in imageModels) {
             try {
                 val model = Firebase.ai.generativeModel(
@@ -1676,34 +1685,55 @@ class GeminiProfessorService {
         model: com.google.firebase.ai.GenerativeModel,
         timeoutMs: Long,
         stepLabel: String,
-        prompt: String
+        prompt: String,
+        maxAttempts: Int = 2
     ): JSONObject {
-        val raw = try {
-            withTimeout(timeoutMs) {
-                model.generateContent(prompt).text
+        var lastError: Exception? = null
+        for (attempt in 1..maxAttempts) {
+            try {
+                val raw = withTimeout(timeoutMs) {
+                    model.generateContent(prompt).text
+                }
+                val text = raw?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("Risposta vuota durante '$stepLabel'.")
+                return parseCleanJson(text)
+            } catch (e: CancellationException) {
+                if (e is TimeoutCancellationException) {
+                    Log.w(TAG, "$stepLabel timed out (attempt $attempt/$maxAttempts)")
+                    lastError = IllegalStateException("$stepLabel ha impiegato troppo tempo. Riprova!", e)
+                } else {
+                    throw e
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "$stepLabel failed (attempt $attempt/$maxAttempts): ${e.message}")
+                lastError = e
             }
-        } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "$stepLabel timed out after ${timeoutMs}ms", e)
-            throw IllegalStateException("$stepLabel ha impiegato troppo tempo. Riprova!")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "$stepLabel failed: ${e.message}", e)
-            throw IllegalStateException("Errore in '$stepLabel': ${e.localizedMessage ?: e.javaClass.simpleName}", e)
+            if (attempt < maxAttempts) {
+                kotlinx.coroutines.delay(900L * attempt)
+            }
         }
-        val text = raw?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("Risposta vuota durante '$stepLabel'.")
-        return parseCleanJson(text)
+        val finalErr = lastError
+        throw IllegalStateException(
+            "Errore in '$stepLabel': ${finalErr?.localizedMessage ?: finalErr?.javaClass?.simpleName ?: "riprova tra poco"}",
+            finalErr
+        )
     }
 
-    private fun parseCleanJson(rawJson: String): JSONObject {
-        val cleaned = rawJson
+    internal fun parseCleanJson(rawJson: String): JSONObject {
+        val stripped = rawJson
             .trim()
             .removePrefix("```json")
             .removePrefix("```")
             .removeSuffix("```")
             .trim()
-        return JSONObject(cleaned)
+        val start = stripped.indexOf('{')
+        val end = stripped.lastIndexOf('}')
+        val candidate = if (start >= 0 && end > start) {
+            stripped.substring(start, end + 1)
+        } else {
+            stripped
+        }
+        return JSONObject(candidate)
     }
 
     private fun buildSectionsDigest(
